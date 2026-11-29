@@ -34,9 +34,7 @@ export function SiteHeader() {
   return (
     <header
       className={`top-0 z-40 w-full transition-colors duration-300 ${isHome ? "fixed inset-x-0" : "sticky"} ${
-        overlay
-          ? "border-b border-transparent bg-gradient-to-b from-black/60 to-transparent"
-          : "border-b border-neutral-900 bg-neutral-950/90 backdrop-blur"
+        overlay ? "bg-gradient-to-b from-black/60 to-transparent" : "bg-neutral-950/90 backdrop-blur"
       }`}
       style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
     >
@@ -44,7 +42,7 @@ export function SiteHeader() {
         <Link href="/" className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
           ChacaLikesPhotography
         </Link>
-        <nav className="flex flex-wrap gap-x-6 gap-y-1 text-base" aria-label="Site">
+        <nav className="flex flex-wrap gap-x-6 gap-y-1 text-base font-semibold" aria-label="Site">
           {nav.map((n) => (
             <Link
               key={n.href}
