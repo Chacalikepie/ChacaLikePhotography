@@ -2,9 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { addPhotosToAlbum, createAlbum } from "@/lib/albums/actions";
 import { deletePhotos, setPhotoFlags } from "@/lib/photos/actions";
+import { addTagsToPhotos, removeTagFromPhotos } from "@/lib/tags/actions";
+import { tagSlug } from "@/lib/tags/normalize";
+import type { TagCount } from "@/lib/tags/queries";
+import { TagInput } from "@/components/tags/TagInput";
 import type { YearGroup } from "@/lib/photos/group";
 import type { LibraryPhoto } from "@/lib/photos/queries";
 import { RetryButton } from "./client";
@@ -12,7 +16,13 @@ import { RetryButton } from "./client";
 export type LibraryItem = Omit<LibraryPhoto, "takenAt"> & { takenAt: string };
 
 /** Date-grouped library grid. Click a photo to edit it, or switch to Select for bulk actions. */
-export function LibraryGrid({ groups, albums }: { groups: YearGroup<LibraryItem>[]; albums: { id: string; title: string }[] }) {
+export function LibraryGrid({
+  groups, albums, tags,
+}: {
+  groups: YearGroup<LibraryItem>[];
+  albums: { id: string; title: string }[];
+  tags: TagCount[];
+}) {
   const router = useRouter();
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -21,6 +31,14 @@ export function LibraryGrid({ groups, albums }: { groups: YearGroup<LibraryItem>
   const [notice, setNotice] = useState<string | null>(null);
 
   const ids = [...selected];
+  const [tagging, setTagging] = useState(false);
+  const [newTags, setNewTags] = useState<string[]>([]);
+  const items = useMemo(() => groups.flatMap((y) => y.months.flatMap((m) => m.photos)), [groups]);
+  // Tags that at least one selected photo has, for "Remove tag…".
+  const selectedTags = useMemo(() => {
+    const slugs = new Set(items.filter((p) => selected.has(p.id)).flatMap((p) => p.tags.map(tagSlug)));
+    return tags.filter((t) => slugs.has(t.slug));
+  }, [items, selected, tags]);
   const toggle = (id: string) =>
     setSelected((s) => {
       const n = new Set(s);
@@ -43,7 +61,7 @@ export function LibraryGrid({ groups, albums }: { groups: YearGroup<LibraryItem>
       router.refresh();
     });
 
-  const exitSelect = () => { setSelecting(false); setSelected(new Set()); setConfirmDelete(false); };
+  const exitSelect = () => { setSelecting(false); setSelected(new Set()); setConfirmDelete(false); setTagging(false); };
 
   return (
     <div className="space-y-6">
@@ -81,6 +99,21 @@ export function LibraryGrid({ groups, albums }: { groups: YearGroup<LibraryItem>
               <option value="__new">+ New album</option>
               {albums.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
             </select>
+            <ToolbarButton disabled={!ids.length || busy} onClick={() => setTagging((t) => !t)}>Tag…</ToolbarButton>
+            {selectedTags.length > 0 && (
+              <select
+                disabled={!ids.length || busy}
+                value=""
+                onChange={(e) => {
+                  const tag = tags.find((t) => t.id === e.target.value);
+                  if (tag) run(() => removeTagFromPhotos(ids, tag.id), `Removed "${tag.name}"`);
+                }}
+                className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 disabled:opacity-40"
+              >
+                <option value="">Remove tag…</option>
+                {selectedTags.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            )}
             {confirmDelete ? (
               <span className="flex items-center gap-2">
                 <span className="text-red-300">Delete {ids.length} photo{ids.length === 1 ? "" : "s"} permanently?</span>
@@ -98,6 +131,26 @@ export function LibraryGrid({ groups, albums }: { groups: YearGroup<LibraryItem>
             )}
             <button onClick={exitSelect} className="ml-auto px-2 text-neutral-400 hover:text-white">Done</button>
           </>
+        )}
+        {selecting && tagging && (
+          <div className="flex w-full flex-wrap items-start gap-2 pt-1">
+            <div className="min-w-64 flex-1">
+              <TagInput value={newTags} onChange={setNewTags} suggestions={tags} placeholder="Tags to add, e.g. street, sunset" autoFocus />
+            </div>
+            <button
+              disabled={!ids.length || !newTags.length || busy}
+              onClick={() =>
+                run(async () => {
+                  await addTagsToPhotos(ids, newTags);
+                  setNewTags([]);
+                  setTagging(false);
+                }, `Tagged ${ids.length} photo${ids.length === 1 ? "" : "s"}`)
+              }
+              className="rounded bg-white px-3 py-1.5 font-medium text-black disabled:opacity-40"
+            >
+              Add to {ids.length} photo{ids.length === 1 ? "" : "s"}
+            </button>
+          </div>
         )}
         {busy && <span className="text-neutral-500">Working…</span>}
         {!busy && notice && <span className="text-emerald-400">{notice}</span>}
@@ -178,7 +231,7 @@ function Tile({ photo, selecting, selected, onToggle }: { photo: LibraryItem; se
 
   const cls = `group relative block aspect-square overflow-hidden rounded-lg bg-neutral-900 ${selected ? "ring-2 ring-white" : ""}`;
   return (
-    <div className="relative" title={photo.originalFilename}>
+    <div className="relative" title={[photo.originalFilename, photo.tags.length ? `Tags: ${photo.tags.join(", ")}` : ""].filter(Boolean).join("\n")}>
       {selecting ? (
         <button onClick={onToggle} className={`${cls} w-full`}>{body}</button>
       ) : (

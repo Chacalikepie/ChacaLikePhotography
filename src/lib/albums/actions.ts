@@ -190,7 +190,7 @@ export async function getPhotoLocations(photoIds: string[]) {
 }
 
 /** Photo picker data (a server action so the client modal can call it). */
-export async function loadPickerPhotos(range: { from?: string; to?: string }) {
+export async function loadPickerPhotos(range: { from?: string; to?: string; tag?: string }) {
   await requireAdmin();
   return getPickerPhotos(range);
 }

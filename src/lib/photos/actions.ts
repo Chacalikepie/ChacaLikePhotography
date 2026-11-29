@@ -74,6 +74,8 @@ export async function deletePhotos(photoIds: string[]) {
   await db.$transaction([
     ...groupUpdates.map((u) => db.albumBlock.update({ where: { id: u.id }, data: { data: u.data } })),
     db.photo.deleteMany({ where: { id: { in: [...gone] } } }),
+    // Tags no photo uses any more disappear from the tag lists.
+    db.tag.deleteMany({ where: { photos: { none: {} } } }),
   ]);
 
   // Storage cleanup after the DB commit; a failure here only leaves orphaned files.

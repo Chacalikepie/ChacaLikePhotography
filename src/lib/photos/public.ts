@@ -61,9 +61,10 @@ export function toPublicPhoto(row: Row): PublicPhoto {
 }
 
 export async function getPublicPhotos(
-  opts: { year?: number; take?: number; favouritesOnly?: boolean } = {},
+  opts: { year?: number; take?: number; favouritesOnly?: boolean; tag?: string } = {},
 ): Promise<PublicPhoto[]> {
   const where: Prisma.PhotoWhereInput = { ...publicWhere, ...(opts.favouritesOnly ? { isFavorite: true } : {}) };
+  if (opts.tag) where.tags = { some: { tag: { slug: opts.tag } } };
   if (opts.year) {
     where.takenAt = { gte: new Date(Date.UTC(opts.year, 0, 1)), lt: new Date(Date.UTC(opts.year + 1, 0, 1)) };
   }

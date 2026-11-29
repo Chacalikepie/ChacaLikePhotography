@@ -18,6 +18,8 @@ const EMAIL = process.env.E2E_ADMIN_EMAIL ?? process.env.ADMIN_EMAIL ?? "";
 const PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? "";
 const RUN = Date.now().toString(36);
 const ALBUM_TITLE = `E2E Trip ${RUN}`;
+const BEACH_TAG = `e2e-${RUN}-beach`;
+const HARBOUR_TAG = `e2e-${RUN}-harbour`;
 const OUT = path.join("test-results", "e2e-files");
 
 test.describe.configure({ mode: "serial" });
@@ -88,6 +90,18 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await expect(page.getByText("July 2001 · 4")).toBeVisible();
   await expect(page.locator("img[src*='/variants/']")).toHaveCount(4);
 
+  // Tag the whole month in one go, then filter the library by that tag.
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("button", { name: "Select month" }).click();
+  await page.getByRole("button", { name: "Tag…" }).click();
+  await page.getByLabel("Add a tag").fill(BEACH_TAG);
+  await page.getByLabel("Add a tag").press("Enter");
+  await page.getByRole("button", { name: "Add to 4 photos" }).click();
+  await expect(page.getByText("Tagged 4 photos")).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("navigation", { name: "Filter by tag" }).getByRole("link", { name: new RegExp(BEACH_TAG) }).click();
+  await expect(page.getByText(`4 photos tagged ${BEACH_TAG}`)).toBeVisible();
+
   // The PNG had no EXIF, so it's under the file's date with a "file date" badge.
   await page.goto("/admin/library");
   await expect(page.getByText("file date").first()).toBeAttached();
@@ -96,9 +110,14 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await page.locator(`a[href^="/admin/photos/"]`).filter({ has: page.locator(`img[alt="${RUN}-e2e-5.png"]`) }).click();
   await page.getByLabel(/Date taken/).fill("2001-07-16T12:00");
   await page.getByLabel("Title").fill("Harbour at noon");
+  await page.getByLabel("Add a tag").fill(HARBOUR_TAG);
+  await page.getByLabel("Add a tag").press("Enter");
+  await expect(page.getByRole("button", { name: `Remove tag ${HARBOUR_TAG}` })).toBeVisible();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await expect(page.getByText("date from set by hand")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: `Remove tag ${HARBOUR_TAG}` })).toBeVisible(); // tag was saved
 
   // --- Album ---------------------------------------------------------------------------
   await page.goto("/admin/albums");
@@ -157,6 +176,7 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await waitSaved(page);
   const viewHref = await page.getByRole("link", { name: "View" }).getAttribute("href");
   expect(viewHref).toMatch(/^\/albums\/e2e-trip-/);
+  const editorUrl = page.url();
 
   // --- Public pages, logged out ---------------------------------------------------------
   const visitor = await browser.newContext();
@@ -178,6 +198,27 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await pub.getByRole("button", { name: /^View / }).first().click();
   await expect(pub.locator(".yarl__container")).toBeVisible(); // lightbox
   await pub.keyboard.press("Escape");
+
+  // Public tag page: only this run's beach photos, and their tag links back to it.
+  await pub.goto(`/tags/${BEACH_TAG}`);
+  await expect(pub.getByRole("heading", { name: new RegExp(`#${BEACH_TAG}`) })).toContainText("4 photos");
+  const firstPhoto = await pub.locator("a[href^='/photo/']").first().getAttribute("href");
+  await pub.goto(firstPhoto!);
+  await expect(pub.getByRole("link", { name: `#${BEACH_TAG}` })).toBeVisible();
+  await pub.goto("/timeline?year=2001");
+  await expect(pub.getByRole("navigation", { name: "Tags" }).getByRole("link", { name: new RegExp(BEACH_TAG) })).toBeVisible();
+
+  // A tag that's only on hidden photos disappears from the public site.
+  expect((await pub.goto(`/tags/${HARBOUR_TAG}`))?.status()).toBe(200);
+  await page.goto(`/admin/library?tag=${HARBOUR_TAG}`);
+  await page.locator("a[href^='/admin/photos/']").first().click();
+  await page.getByLabel("Show on public site").uncheck();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  expect((await pub.goto(`/tags/${HARBOUR_TAG}`))?.status()).toBe(404);
+  await pub.goto("/timeline?year=2001");
+  await expect(pub.getByRole("link", { name: new RegExp(HARBOUR_TAG) })).toHaveCount(0);
+  await page.goto(editorUrl);
 
   await pub.goto("/albums");
   await expect(pub.getByText(ALBUM_TITLE)).toBeVisible();

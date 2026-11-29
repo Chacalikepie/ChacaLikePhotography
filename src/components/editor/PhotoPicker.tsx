@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { loadPickerPhotos } from "@/lib/albums/actions";
+import { listTagsForAdmin } from "@/lib/tags/actions";
+import type { TagCount } from "@/lib/tags/queries";
 import { groupByYearMonth } from "@/lib/photos/group";
 import type { PublicPhoto } from "@/lib/photos/types";
 import { PhotoImage } from "@/components/gallery/PhotoImage";
@@ -19,13 +21,19 @@ export function PhotoPicker({
 }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [tag, setTag] = useState("");
+  const [tags, setTags] = useState<TagCount[]>([]);
   const [photos, setPhotos] = useState<PublicPhoto[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, startLoading] = useTransition();
 
   useEffect(() => {
-    startLoading(async () => setPhotos(await loadPickerPhotos({ from: from || undefined, to: to || undefined })));
-  }, [from, to]);
+    startLoading(async () =>
+      setPhotos(await loadPickerPhotos({ from: from || undefined, to: to || undefined, tag: tag || undefined })),
+    );
+  }, [from, to, tag]);
+
+  useEffect(() => { listTagsForAdmin().then(setTags); }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -61,6 +69,15 @@ export function PhotoPicker({
             <span className="block text-neutral-400">To</span>
             <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1" />
           </label>
+          {tags.length > 0 && (
+            <label className="space-y-1">
+              <span className="block text-neutral-400">Tag</span>
+              <select value={tag} onChange={(e) => setTag(e.target.value)} className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1">
+                <option value="">Any</option>
+                {tags.map((t) => <option key={t.id} value={t.slug}>{t.name} ({t.count})</option>)}
+              </select>
+            </label>
+          )}
           <button
             onClick={() => setSelected(new Set(available.map((p) => p.id)))}
             disabled={!available.length}
@@ -75,7 +92,7 @@ export function PhotoPicker({
 
         <div className="min-h-[40vh] flex-1 overflow-y-auto p-4">
           {loading && !photos.length && <p className="text-neutral-500">Loading…</p>}
-          {!loading && !photos.length && <p className="text-neutral-500">No processed photos in this range.</p>}
+          {!loading && !photos.length && <p className="text-neutral-500">No processed photos match these filters.</p>}
           {groups.flatMap((y) => y.months).map((m) => (
             <section key={m.key} className="mb-6">
               <h3 className="mb-2 text-sm text-neutral-400">{m.label}</h3>

@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { PhotoImage } from "@/components/gallery/PhotoImage";
 import { formatCamera, formatSettings, formatTakenDate } from "@/lib/photos/format";
 import { getPublicPhotoWithNeighbours } from "@/lib/photos/public";
+import { getPhotoTags } from "@/lib/tags/queries";
+import { TagChips } from "@/components/tags/TagChips";
 import { PhotoKeyboardNav } from "./PhotoKeyboardNav";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +29,7 @@ export default async function PhotoPage({ params }: Props) {
   const data = await getPublicPhotoWithNeighbours((await params).id);
   if (!data) notFound();
   const { photo, newerId, olderId } = data;
+  const tags = await getPhotoTags(photo.id); // the photo is public, so its tags are too
 
   const camera = formatCamera(photo.exif);
   const settings = formatSettings(photo.exif);
@@ -62,6 +65,7 @@ export default async function PhotoPage({ params }: Props) {
               </div>
             ))}
           </dl>
+          {tags.length > 0 && <div className="pt-2"><TagChips tags={tags} showCounts={false} /></div>}
         </div>
 
         <nav className="flex shrink-0 gap-2 text-sm" aria-label="Photo navigation">

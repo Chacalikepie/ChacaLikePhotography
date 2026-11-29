@@ -4,6 +4,7 @@ import { PhotoImage } from "@/components/gallery/PhotoImage";
 import { db } from "@/lib/db";
 import { formatCamera, formatSettings, formatTakenDate } from "@/lib/photos/format";
 import { publicPhotoSelect, toPublicPhoto } from "@/lib/photos/public";
+import { getAllTags, getPhotoTags } from "@/lib/tags/queries";
 import { PhotoDetailsForm } from "./PhotoDetailsForm";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function AdminPhotoPage({ params }: { params: Promise<{ id:
     },
   });
   if (!row) notFound();
+  const [tags, allTags] = await Promise.all([getPhotoTags(id), getAllTags()]);
   const photo = row.variants.length ? toPublicPhoto(row) : null;
   const albums = [...new Map(row.blocks.map((b) => [b.album.id, b.album])).values()];
 
@@ -62,7 +64,9 @@ export default async function AdminPhotoPage({ params }: { params: Promise<{ id:
               isFavorite: row.isFavorite,
               isPublic: row.isPublic,
               takenAt: row.takenAt.toISOString().slice(0, 16),
+              tags: tags.map((t) => t.name),
             }}
+            tagSuggestions={allTags}
           />
         </div>
       </div>

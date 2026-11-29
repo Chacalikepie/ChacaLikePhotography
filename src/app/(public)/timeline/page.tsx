@@ -3,12 +3,14 @@ import Link from "next/link";
 import { Gallery, type GallerySection } from "@/components/gallery/Gallery";
 import { groupByYearMonth } from "@/lib/photos/group";
 import { getPublicPhotos, getPublicYears } from "@/lib/photos/public";
+import { getPublicTags } from "@/lib/tags/queries";
+import { TagChips } from "@/components/tags/TagChips";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Timeline · ChacaLikesPhotography" };
 
 export default async function TimelinePage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
-  const years = await getPublicYears();
+  const [years, tags] = await Promise.all([getPublicYears(), getPublicTags()]);
   const { year: yearParam } = await searchParams;
   // Default to the most recent year so the page stays light as the library grows.
   const year = Number(yearParam) || years[0]?.year;
@@ -46,6 +48,8 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
           ))}
         </nav>
       )}
+
+      <TagChips tags={tags} label="Tags" />
 
       {sections.length ? (
         <Gallery sections={sections} />

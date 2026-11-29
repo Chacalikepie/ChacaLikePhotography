@@ -123,12 +123,16 @@ export async function getAlbumCards(opts: { publishedOnly: boolean; take?: numbe
 }
 
 /** Library photos for the editor's photo picker (READY only, newest first, optional date range). */
-export async function getPickerPhotos(range: { from?: string; to?: string }): Promise<PublicPhoto[]> {
+export async function getPickerPhotos(range: { from?: string; to?: string; tag?: string }): Promise<PublicPhoto[]> {
   const takenAt: Prisma.DateTimeFilter = {};
   if (range.from) takenAt.gte = new Date(`${range.from}T00:00:00.000Z`);
   if (range.to) takenAt.lt = new Date(Date.parse(`${range.to}T00:00:00.000Z`) + 86_400_000);
   const rows = await db.photo.findMany({
-    where: { status: "READY", ...(range.from || range.to ? { takenAt } : {}) },
+    where: {
+      status: "READY",
+      ...(range.from || range.to ? { takenAt } : {}),
+      ...(range.tag ? { tags: { some: { tag: { slug: range.tag } } } } : {}),
+    },
     select: publicPhotoSelect,
     orderBy: [{ takenAt: "desc" }, { id: "asc" }],
     take: 2_000,

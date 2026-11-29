@@ -9,7 +9,8 @@ A photography portfolio. You upload photos and they're organized automatically b
 - **Upload:** drag and drop. Files go straight from the browser to storage, and duplicates are detected.
 - **Automatic date organization:** the capture date comes from EXIF, or the file date if there's no EXIF date. Times are kept as local time where the photo was taken. You can fix dates by hand.
 - **Processing:** photos are turned upright and resized to 400 / 1200 / 2400 px (WebP, plus AVIF for 2400), with a blurred preview. Camera, lens and settings are extracted.
-- **Library:** grouped by year and month. Select photos to favourite, hide, add to an album or delete them.
+- **Library:** grouped by year and month. Select photos to favourite, hide, tag, add to an album or delete them.
+- **Tags:** tag photos on their page or many at once from the library. Filter the library and the album photo picker by tag, and rename, merge or delete tags under Admin → Tags. Visitors get a page per tag (`/tags/street`) and tag filters on the timeline, but only for tags on public photos.
 - **Public site:** home page (hero, albums, favourites), timeline, album pages, photo pages, lightbox.
 - **Albums:** six layouts that all share the same content, so switching layouts loses nothing:
   - Justified rows, Masonry, Slideshow, Full bleed

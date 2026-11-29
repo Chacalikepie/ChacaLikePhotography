@@ -3,10 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deletePhotos, updatePhotoDetails } from "@/lib/photos/actions";
+import { setPhotoTags } from "@/lib/tags/actions";
+import { TagInput, type TagSuggestion } from "@/components/tags/TagInput";
 
-type Values = { title: string; caption: string; alt: string; isFavorite: boolean; isPublic: boolean; takenAt: string };
+type Values = {
+  title: string; caption: string; alt: string; isFavorite: boolean; isPublic: boolean; takenAt: string; tags: string[];
+};
 
-export function PhotoDetailsForm({ id, initial }: { id: string; initial: Values }) {
+export function PhotoDetailsForm({ id, initial, tagSuggestions }: { id: string; initial: Values; tagSuggestions: TagSuggestion[] }) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   const [saving, startSaving] = useTransition();
@@ -21,7 +25,11 @@ export function PhotoDetailsForm({ id, initial }: { id: string; initial: Values 
       onSubmit={(e) => {
         e.preventDefault();
         startSaving(async () => {
-          await updatePhotoDetails(id, { ...v, takenAt: v.takenAt !== initial.takenAt ? v.takenAt : null });
+          const { tags, ...details } = v;
+          await Promise.all([
+            updatePhotoDetails(id, { ...details, takenAt: v.takenAt !== initial.takenAt ? v.takenAt : null }),
+            setPhotoTags(id, tags),
+          ]);
           setSaved(true);
           router.refresh();
         });
@@ -35,6 +43,10 @@ export function PhotoDetailsForm({ id, initial }: { id: string; initial: Values 
         <span className="text-neutral-400">Caption</span>
         <textarea rows={3} value={v.caption} onChange={(e) => set({ caption: e.target.value })} className={input} />
       </label>
+      <div className="space-y-1">
+        <span className="text-neutral-400">Tags</span>
+        <TagInput value={v.tags} onChange={(tags) => set({ tags })} suggestions={tagSuggestions} placeholder="e.g. street, sunset, Kyoto" />
+      </div>
       <label className="block space-y-1">
         <span className="text-neutral-400">Alt text <span className="text-neutral-600">(describes the photo for screen readers)</span></span>
         <input value={v.alt} onChange={(e) => set({ alt: e.target.value })} className={input} />

@@ -7,6 +7,7 @@ const nav = [
   { href: "/admin/upload", label: "Upload" },
   { href: "/admin/library", label: "Library" },
   { href: "/admin/albums", label: "Albums" },
+  { href: "/admin/tags", label: "Tags" },
 ];
 
 // Second line of defence behind the middleware.

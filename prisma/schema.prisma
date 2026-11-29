@@ -162,7 +162,8 @@ model AlbumExport {
 
 model Tag {
   id     String     @id @default(cuid())
-  name   String     @unique
+  name   String     @unique // as first typed, e.g. "Street"
+  slug   String     @unique // URL form, e.g. "street"; also how tags are matched case-insensitively
   photos PhotoTag[]
 }
 
@@ -174,4 +175,5 @@ model PhotoTag {
   tag   Tag   @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([photoId, tagId])
+  @@index([tagId])
 }
