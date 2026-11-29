@@ -19,11 +19,18 @@ export function StoryLayout({ blocks, photos, print }: LayoutProps) {
   const lightbox = useLightbox(list, useMemo(() => blockCaptions(blocks), [blocks]));
   const open = print ? undefined : lightbox.onLinkClick;
 
+  // A photo may take at most ~80% of a printed page, leaving room for a heading or caption.
+  const maxPhotoHeight = print ? `${(print.heightMm * 0.8).toFixed(1)}mm` : undefined;
+
   return (
     <article className="flex flex-col gap-10 print:gap-[8mm]">
-      {blocks.map((b) => (
-        <div key={b.id} className="break-inside-avoid">
-          <StoryBlock block={b} photos={photos} print={!!print} onOpen={open} />
+      {keepWithNext(blocks).map((group) => (
+        // Each group is unbreakable in print, so a heading or day marker is never left
+        // alone at the bottom of a page.
+        <div key={group[0].id} className="flex flex-col gap-10 break-inside-avoid print:gap-[5mm]">
+          {group.map((b) => (
+            <StoryBlock key={b.id} block={b} photos={photos} print={!!print} maxPhotoHeight={maxPhotoHeight} onOpen={open} />
+          ))}
         </div>
       ))}
       {!print && lightbox.element}
@@ -31,12 +38,28 @@ export function StoryLayout({ blocks, photos, print }: LayoutProps) {
   );
 }
 
+/** Group headings and day markers with the block after them. */
+export function keepWithNext(blocks: AlbumBlock[]): AlbumBlock[][] {
+  const groups: AlbumBlock[][] = [];
+  let pending: AlbumBlock[] = [];
+  for (const b of blocks) {
+    pending.push(b);
+    if (b.type !== "HEADING" && b.type !== "DATE_MARKER") {
+      groups.push(pending);
+      pending = [];
+    }
+  }
+  if (pending.length) groups.push(pending);
+  return groups;
+}
+
 function StoryBlock({
-  block: b, photos, print, onOpen,
+  block: b, photos, print, maxPhotoHeight, onOpen,
 }: {
   block: AlbumBlock;
   photos: PhotoMap;
   print: boolean;
+  maxPhotoHeight?: string;
   onOpen?: (id: string) => (e: React.MouseEvent) => void;
 }) {
   switch (b.type) {
@@ -69,7 +92,8 @@ function StoryBlock({
               photo={photo}
               sizes={full ? "100vw" : size === "wide" ? "(max-width: 1024px) 100vw, 1024px" : "(max-width: 768px) 100vw, 768px"}
               priority={print}
-              className={`block h-auto w-full ${print ? "max-h-[200mm] object-contain" : ""}`}
+              className={print ? "mx-auto block h-auto w-auto max-w-full object-contain" : "block h-auto w-full"}
+              style={print ? { maxHeight: maxPhotoHeight } : undefined}
             />
           </PhotoLink>
           <Caption text={b.data.caption ?? photo.caption} />

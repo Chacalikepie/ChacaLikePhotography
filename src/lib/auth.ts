@@ -20,7 +20,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!parsed.success) return null;
 
         const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase();
-        const hash = process.env.ADMIN_PASSWORD_HASH;
+        const hash = adminPasswordHash();
         if (!adminEmail || !hash) return null;
 
         const { email, password } = parsed.data;
@@ -32,6 +32,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
 });
+
+/**
+ * ADMIN_PASSWORD_HASH is normally base64 (from `npm run hash-password`), because Next.js's
+ * .env loader mangles the `$` characters in a raw bcrypt hash. A raw hash is accepted too.
+ */
+export function adminPasswordHash(value = process.env.ADMIN_PASSWORD_HASH): string | null {
+  const v = value?.trim();
+  if (!v) return null;
+  if (v.startsWith("$2")) return v;
+  const decoded = Buffer.from(v, "base64").toString("utf8");
+  return decoded.startsWith("$2") ? decoded : null;
+}
 
 /** Guard for API route handlers and server actions. */
 export async function requireAdmin() {

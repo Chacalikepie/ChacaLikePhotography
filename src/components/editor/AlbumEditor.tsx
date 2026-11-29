@@ -42,7 +42,9 @@ export function AlbumEditor({
 
   function addPhotos(picked: PublicPhoto[]) {
     setPhotos((m) => ({ ...m, ...Object.fromEntries(picked.map((p) => [p.id, p])) }));
-    setBlocks((b) => addPhotoBlocks(b, picked.map((p) => p.id), state.layoutOptions.gridColumns));
+    // Oldest first, so a trip reads in the order it happened.
+    const chronological = [...picked].sort((a, b) => a.takenAt.localeCompare(b.takenAt));
+    setBlocks((b) => addPhotoBlocks(b, chronological.map((p) => p.id), state.layoutOptions.gridColumns));
     setPicking(false);
   }
 

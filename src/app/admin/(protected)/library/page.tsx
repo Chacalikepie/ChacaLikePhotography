@@ -14,14 +14,17 @@ export default async function LibraryPage({
 }) {
   const { year: yearParam } = await searchParams;
   const year = yearParam ? Number(yearParam) || undefined : undefined;
-  const [photos, years, albums] = await Promise.all([
+  const [photos, years, albums, processingCount] = await Promise.all([
     getLibraryPhotos({ year }),
     getPhotoYears(),
     db.album.findMany({ select: { id: true, title: true }, orderBy: [{ order: "asc" }, { createdAt: "desc" }] }),
+    // Counted across the whole library: until EXIF is read, a new photo sits under its
+    // upload date, so it may be outside the year being viewed and move into it later.
+    db.photo.count({ where: { status: { in: ["PENDING", "PROCESSING"] } } }),
   ]);
   const items: LibraryItem[] = photos.map((p) => ({ ...p, takenAt: p.takenAt.toISOString() }));
   const groups = groupByYearMonth(items);
-  const processing = photos.some((p) => p.status === "PENDING" || p.status === "PROCESSING");
+  const processing = processingCount > 0;
 
   return (
     <div className="space-y-6">
@@ -29,7 +32,7 @@ export default async function LibraryPage({
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">Library</h1>
         <span className="text-sm text-neutral-400">{photos.length} photos</span>
-        {processing && <span className="text-sm text-amber-400">Processing…</span>}
+        {processing && <span className="text-sm text-amber-400">Processing {processingCount}…</span>}
         <Link href="/admin/upload" className="ml-auto rounded bg-white px-3 py-1.5 text-sm font-medium text-black">
           Upload
         </Link>

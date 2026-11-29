@@ -28,7 +28,7 @@ Requires Node 20+ and Docker Desktop.
 ```bash
 cp .env.example .env
 npx auth secret                          # copy the value into AUTH_SECRET in .env
-npm run hash-password -- "your-password" # paste into ADMIN_PASSWORD_HASH (single quotes)
+npm run hash-password -- "your-password" # paste into ADMIN_PASSWORD_HASH
 docker compose up -d                     # Postgres :5432, MinIO :9000 (console :9001)
 npm install
 npx playwright install chromium          # headless browser for PDF export
@@ -40,7 +40,9 @@ npm run dev
 - Admin: http://localhost:3000/admin
 - MinIO console: http://localhost:9001 (minioadmin / minioadmin)
 
-Tests: `npm test` (unit tests, layout render tests, and one real Chromium PDF render).
+Tests:
+- `npm test`: unit tests, layout render tests, and one real Chromium PDF render.
+- `E2E_ADMIN_PASSWORD=… npm run e2e`: full browser run against the running dev server (login → upload → album in every layout → publish → PDF). It creates its own test photos and album, then deletes them.
 
 Supported uploads: JPEG, PNG, WebP, TIFF, AVIF. HEIC isn't supported, so export iPhone photos as JPEG.
 
@@ -63,7 +65,7 @@ The app container holds no data, so you can stop or delete it between uses and o
      S3_ENDPOINT='https://<account-id>.r2.cloudflarestorage.com' S3_REGION=auto \
      S3_BUCKET=photos S3_ACCESS_KEY_ID=… S3_SECRET_ACCESS_KEY=… S3_FORCE_PATH_STYLE=true \
      S3_PUBLIC_URL='https://photos.your-domain.com' \
-     AUTH_SECRET=… ADMIN_EMAIL=… ADMIN_PASSWORD_HASH='…' SITE_URL='https://your-domain.com'
+     AUTH_SECRET=… ADMIN_EMAIL=… ADMIN_PASSWORD_HASH=… SITE_URL='https://your-domain.com'
    fly deploy                             # runs database migrations, then starts the app
    ```
 

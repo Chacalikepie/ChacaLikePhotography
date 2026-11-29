@@ -4,6 +4,7 @@ import { addPhotoBlocks, insertDayMarkers, makeBlock } from "@/lib/albums/blocks
 import { LAYOUT_TYPES, type AlbumState, type PhotoMap } from "@/lib/albums/types";
 import type { PublicPhoto } from "@/lib/photos/types";
 import { LayoutRenderer } from "./LayoutRenderer";
+import { keepWithNext } from "./StoryLayout";
 
 const photo = (id: string, w: number, h: number, day: number): PublicPhoto => ({
   id, title: null, caption: `Caption ${id}`, alt: `Alt ${id}`, width: w, height: h, placeholder: null,
@@ -51,6 +52,17 @@ describe("LayoutRenderer", () => {
     expect(html).toContain("Day 1");
     expect(html).toContain("Day 3");
     expect(html).toContain("Caption a");
+  });
+
+  it("STORY keeps headings and day markers with the block after them", () => {
+    const blocks = album("STORY").blocks;
+    for (const group of keepWithNext(blocks)) {
+      // Only the last block in a group may be a non-heading/marker; headings never end a group
+      // unless they're the very last block.
+      group.slice(0, -1).forEach((b) => expect(["HEADING", "DATE_MARKER"]).toContain(b.type));
+    }
+    const firstGroup = keepWithNext(blocks)[0];
+    expect(firstGroup.map((b) => b.type)).toEqual(["HEADING", "DATE_MARKER", "PHOTO"]);
   });
 
   it("FULL_BLEED print puts one photo per page", () => {

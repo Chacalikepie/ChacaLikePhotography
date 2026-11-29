@@ -22,10 +22,21 @@ async function uniqueSlug(base: string, exceptId?: string): Promise<string> {
   }
 }
 
+/** Photo ids sorted by capture date, oldest first, so trips read in the order they happened. */
+async function chronological(photoIds: string[]): Promise<string[]> {
+  if (!photoIds.length) return [];
+  const rows = await db.photo.findMany({
+    where: { id: { in: photoIds } },
+    select: { id: true },
+    orderBy: [{ takenAt: "asc" }, { id: "asc" }],
+  });
+  return rows.map((r) => r.id);
+}
+
 export async function createAlbum(formData: FormData) {
   await requireAdmin();
   const title = String(formData.get("title") ?? "").trim() || "Untitled album";
-  const photoIds = formData.getAll("photoIds").map(String);
+  const photoIds = await chronological(formData.getAll("photoIds").map(String));
   const max = await db.album.aggregate({ _max: { order: true } });
 
   const album = await db.album.create({
@@ -139,7 +150,7 @@ export async function addPhotosToAlbum(albumId: string, photoIds: string[]) {
   if (!album) return { ok: false as const, error: "Album not found" };
 
   const current = album.blocks.map(toAlbumBlock);
-  const next = addPhotoBlocks(current, photoIds, (album.layoutOptions as { gridColumns?: number })?.gridColumns);
+  const next = addPhotoBlocks(current, await chronological(photoIds), (album.layoutOptions as { gridColumns?: number })?.gridColumns);
   const added = next.slice(current.length);
   await db.albumBlock.createMany({
     data: added.map((b, i) => ({
