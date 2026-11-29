@@ -11,7 +11,10 @@ A photography portfolio. You upload photos and they're organized automatically b
 - **Processing:** photos are turned upright and resized to 400 / 1200 / 2400 px (WebP, plus AVIF for 2400), with a blurred preview. Camera, lens and settings are extracted.
 - **Library:** grouped by year and month. Select photos to favourite, hide, tag, add to an album or delete them.
 - **Tags:** tag photos on their page or many at once from the library. Filter the library and the album photo picker by tag, and rename, merge or delete tags under Admin → Tags. Visitors get a page per tag (`/tags/street`) and tag filters on the timeline, but only for tags on public photos.
-- **Public site:** home page (hero, albums, favourites), timeline, album pages, photo pages, lightbox.
+- **Public site:**
+  - Home: a random photo fills the screen (portrait on phones, landscape elsewhere), with your albums in masonry below.
+  - Photos: every public photo in masonry (or rows), filterable by tag, year and favourites, with newest/oldest order. More load as you scroll, and filters live in the URL so views can be shared.
+  - Albums, timeline, tag pages, photo pages, lightbox.
 - **Albums:** six layouts that all share the same content, so switching layouts loses nothing:
   - Justified rows, Masonry, Slideshow, Full bleed
   - **Custom grid:** drag and resize photos and text, with page-break guides for print

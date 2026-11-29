@@ -208,6 +208,28 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await pub.goto("/timeline?year=2001");
   await expect(pub.getByRole("navigation", { name: "Tags" }).getByRole("link", { name: new RegExp(BEACH_TAG) })).toBeVisible();
 
+  // Home: full-screen random photo, bigger header with a Photos tab, albums below.
+  await pub.goto("/");
+  await expect(pub.locator("main section picture img")).toBeVisible();
+  const heroBox = await pub.locator("main section").first().boundingBox();
+  expect(heroBox!.height).toBeGreaterThanOrEqual((pub.viewportSize()!.height) - 1); // fills the screen
+  await expect(pub.getByRole("heading", { name: "Albums" })).toBeAttached();
+  await expect(pub.getByRole("link", { name: new RegExp(ALBUM_TITLE) })).toBeAttached();
+
+  // Photos page: filterable, masonry by default.
+  await pub.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Photos" }).click();
+  await expect(pub).toHaveURL(/\/photos$/);
+  await pub.getByLabel("Tag").selectOption(BEACH_TAG);
+  await expect(pub).toHaveURL(new RegExp(`tag=${BEACH_TAG}`));
+  await expect(pub.getByText("4 photos", { exact: true })).toBeVisible();
+  await expect(pub.locator("main a[href^='/photo/'] img")).toHaveCount(4);
+  await expect(pub.getByRole("button", { name: "masonry" })).toHaveAttribute("aria-pressed", "true");
+  await pub.getByRole("button", { name: "rows" }).click();
+  await expect(pub).toHaveURL(/view=rows/);
+  await expect(pub.locator("main a[href^='/photo/'] img")).toHaveCount(4);
+  await pub.getByRole("button", { name: "★ Favourites" }).click();
+  await expect(pub.getByText("No photos match these filters.")).toBeVisible(); // none of ours are favourites
+
   // A tag that's only on hidden photos disappears from the public site.
   expect((await pub.goto(`/tags/${HARBOUR_TAG}`))?.status()).toBe(200);
   await page.goto(`/admin/library?tag=${HARBOUR_TAG}`);

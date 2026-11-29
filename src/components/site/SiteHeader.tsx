@@ -1,0 +1,62 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+
+const nav = [
+  { href: "/", label: "Home" },
+  { href: "/photos", label: "Photos" },
+  { href: "/albums", label: "Albums" },
+  { href: "/timeline", label: "Timeline" },
+];
+
+/**
+ * Site header. On the home page it floats, transparent, over the full-screen photo and
+ * turns solid once you scroll past most of it; everywhere else it's a solid sticky bar.
+ */
+export function SiteHeader() {
+  const pathname = usePathname();
+  const isHome = pathname === "/";
+  const [pastHero, setPastHero] = useState(false);
+
+  useEffect(() => {
+    if (!isHome) return;
+    const onScroll = () => setPastHero(window.scrollY > window.innerHeight * 0.75);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [isHome]);
+
+  const overlay = isHome && !pastHero;
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+
+  return (
+    <header
+      className={`top-0 z-40 w-full transition-colors duration-300 ${isHome ? "fixed inset-x-0" : "sticky"} ${
+        overlay
+          ? "border-b border-transparent bg-gradient-to-b from-black/60 to-transparent"
+          : "border-b border-neutral-900 bg-neutral-950/90 backdrop-blur"
+      }`}
+      style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+    >
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-10 gap-y-3 px-4 py-5 sm:px-6 sm:py-6">
+        <Link href="/" className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+          ChacaLikesPhotography
+        </Link>
+        <nav className="flex flex-wrap gap-x-6 gap-y-1 text-base" aria-label="Site">
+          {nav.map((n) => (
+            <Link
+              key={n.href}
+              href={n.href}
+              aria-current={isActive(n.href) ? "page" : undefined}
+              className={`transition-colors ${isActive(n.href) ? "text-white" : overlay ? "text-white/75 hover:text-white" : "text-neutral-400 hover:text-white"}`}
+            >
+              {n.label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+    </header>
+  );
+}
