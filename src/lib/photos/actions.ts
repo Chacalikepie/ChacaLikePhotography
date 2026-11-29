@@ -1,0 +1,82 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireAdmin } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { deleteObjects } from "@/lib/s3";
+
+const ids = z.array(z.string().min(1)).min(1).max(5_000);
+
+function revalidatePhotos() {
+  revalidatePath("/admin/library");
+  revalidatePath("/timeline");
+  revalidatePath("/");
+}
+
+/** Bulk flags from the library toolbar. */
+export async function setPhotoFlags(photoIds: string[], flags: { isFavorite?: boolean; isPublic?: boolean }) {
+  await requireAdmin();
+  const data = z.object({ isFavorite: z.boolean().optional(), isPublic: z.boolean().optional() }).parse(flags);
+  await db.photo.updateMany({ where: { id: { in: ids.parse(photoIds) } }, data });
+  revalidatePhotos();
+}
+
+const detailsSchema = z.object({
+  title: z.string().max(200),
+  caption: z.string().max(2_000),
+  alt: z.string().max(500),
+  isFavorite: z.boolean(),
+  isPublic: z.boolean(),
+  // YYYY-MM-DDTHH:mm wall-clock time, or null to leave the date alone.
+  takenAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).nullable(),
+});
+
+export async function updatePhotoDetails(id: string, input: z.infer<typeof detailsSchema>) {
+  await requireAdmin();
+  const d = detailsSchema.parse(input);
+  const empty = (s: string) => (s.trim() ? s.trim() : null);
+  await db.photo.update({
+    where: { id },
+    data: {
+      title: empty(d.title),
+      caption: empty(d.caption),
+      alt: empty(d.alt),
+      isFavorite: d.isFavorite,
+      isPublic: d.isPublic,
+      ...(d.takenAt ? { takenAt: new Date(`${d.takenAt}:00.000Z`), takenAtSource: "MANUAL" as const } : {}),
+    },
+  });
+  revalidatePhotos();
+  revalidatePath(`/photo/${id}`);
+}
+
+/** Delete photos from the library and storage. Album blocks referencing them go too (cascade). */
+export async function deletePhotos(photoIds: string[]) {
+  await requireAdmin();
+  const rows = await db.photo.findMany({
+    where: { id: { in: ids.parse(photoIds) } },
+    select: { id: true, originalKey: true, variants: { select: { key: true } } },
+  });
+  // Clear photo groups that mention these photos (they're stored in JSON, so no cascade).
+  const gone = new Set(rows.map((r) => r.id));
+  const groups = await db.albumBlock.findMany({ where: { type: "PHOTO_GROUP" } });
+  const groupUpdates = groups
+    .map((g) => {
+      const list = ((g.data as { photoIds?: string[] })?.photoIds ?? []);
+      const kept = list.filter((p) => !gone.has(p));
+      return kept.length === list.length ? null : { id: g.id, data: { ...(g.data as object), photoIds: kept } };
+    })
+    .filter((u): u is { id: string; data: { photoIds: string[] } } => !!u);
+
+  await db.$transaction([
+    ...groupUpdates.map((u) => db.albumBlock.update({ where: { id: u.id }, data: { data: u.data } })),
+    db.photo.deleteMany({ where: { id: { in: [...gone] } } }),
+  ]);
+
+  // Storage cleanup after the DB commit; a failure here only leaves orphaned files.
+  await deleteObjects(rows.flatMap((r) => [r.originalKey, ...r.variants.map((v) => v.key)])).catch((err) =>
+    console.error("[photos] could not delete some files from storage", err),
+  );
+  revalidatePhotos();
+}

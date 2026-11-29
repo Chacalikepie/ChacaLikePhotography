@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCamera, formatSettings, formatTakenDate, toSrcSet } from "./format";
+import { formatCamera, formatDateRange, formatSettings, formatTakenDate, toSrcSet } from "./format";
 
 const exif = { cameraMake: null, cameraModel: null, lens: null, focalLength: null, aperture: null, shutter: null, iso: null };
 
@@ -32,6 +32,19 @@ describe("formatSettings", () => {
 describe("formatTakenDate", () => {
   it("shows the wall-clock date regardless of server timezone", () => {
     expect(formatTakenDate("2024-01-31T23:30:00.000Z")).toBe("January 31, 2024");
+  });
+});
+
+describe("formatDateRange", () => {
+  it("compacts ranges", () => {
+    expect(formatDateRange("2024-07-15", "2024-07-22")).toBe("July 15 – 22, 2024");
+    expect(formatDateRange("2024-07-30", "2024-08-02")).toBe("July 30 – August 2, 2024");
+    expect(formatDateRange("2023-12-30", "2024-01-02")).toBe("Dec 30, 2023 – Jan 2, 2024");
+  });
+  it("handles single and missing dates", () => {
+    expect(formatDateRange("2024-07-15", null)).toBe("July 15, 2024");
+    expect(formatDateRange("2024-07-15", "2024-07-15")).toBe("July 15, 2024");
+    expect(formatDateRange(null, null)).toBeNull();
   });
 });
 

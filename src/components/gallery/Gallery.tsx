@@ -1,79 +1,67 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import Lightbox from "yet-another-react-lightbox";
-import Zoom from "yet-another-react-lightbox/plugins/zoom";
-import Captions from "yet-another-react-lightbox/plugins/captions";
-import "yet-another-react-lightbox/styles.css";
-import "yet-another-react-lightbox/plugins/captions.css";
-import { formatTakenDate } from "@/lib/photos/format";
+import { useMemo } from "react";
 import type { PublicPhoto } from "@/lib/photos/types";
 import { PhotoImage } from "./PhotoImage";
+import { useLightbox } from "./useLightbox";
 
 export type GallerySection = { key: string; label?: string; sublabel?: string; photos: PublicPhoto[] };
 
-const ROW_HEIGHT = 240; // target row height in px; rows stretch to fill the width
+type Props = {
+  sections: GallerySection[];
+  rowHeight?: number; // target row height in px; rows stretch to fill the width
+  gap?: number;
+  /** false for print: no links, no lightbox, eager images. */
+  interactive?: boolean;
+  captions?: Record<string, string | undefined>;
+};
 
 /**
  * Justified rows (photos keep their aspect ratio and each row fills the width),
  * with one lightbox that spans every section, so arrow keys walk the whole page.
  */
-export function Gallery({ sections }: { sections: GallerySection[] }) {
+export function Gallery({ sections, rowHeight = 240, gap = 6, interactive = true, captions }: Props) {
   const flat = useMemo(() => sections.flatMap((s) => s.photos), [sections]);
-  const indexById = useMemo(() => new Map(flat.map((p, i) => [p.id, i])), [flat]);
-  const [index, setIndex] = useState(-1);
-
-  const slides = useMemo(
-    () =>
-      flat.map((p) => {
-        const largest = p.sources.at(-1)!;
-        return {
-          src: largest.src,
-          width: largest.width,
-          height: largest.height,
-          alt: p.alt,
-          srcSet: p.sources,
-          title: p.title ?? undefined,
-          description: [p.caption, formatTakenDate(p.takenAt)].filter(Boolean).join(" · "),
-        };
-      }),
-    [flat],
-  );
+  const lightbox = useLightbox(flat, captions);
 
   return (
     <>
       {sections.map((section) => (
-        <section key={section.key} className="mb-10">
+        <section key={section.key} className="mb-10 last:mb-0">
           {section.label && (
             <h2 className="mb-3 text-lg font-medium">
               {section.label}
               {section.sublabel && <span className="ml-2 text-sm font-normal text-neutral-500">{section.sublabel}</span>}
             </h2>
           )}
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap" style={{ gap }}>
             {section.photos.map((p) => {
               const ratio = p.width / p.height;
-              return (
-                <Link
-                  key={p.id}
-                  href={`/photo/${p.id}`}
-                  onClick={(e) => {
-                    // Open the lightbox for normal clicks; keep ctrl/cmd-click for "open in new tab".
-                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                    e.preventDefault();
-                    setIndex(indexById.get(p.id) ?? -1);
-                  }}
-                  className="relative block overflow-hidden bg-neutral-900"
-                  style={{ flexGrow: ratio, flexBasis: ratio * ROW_HEIGHT, maxHeight: ROW_HEIGHT * 1.6 }}
-                >
+              const style = { flexGrow: ratio, flexBasis: ratio * rowHeight, maxHeight: rowHeight * 1.6 };
+              const inner = (
+                <>
                   <div style={{ paddingBottom: `${100 / ratio}%` }} />
                   <PhotoImage
                     photo={p}
-                    sizes={`(max-width: 640px) 100vw, ${Math.round(ratio * ROW_HEIGHT * 1.4)}px`}
+                    sizes={interactive ? `(max-width: 640px) 100vw, ${Math.round(ratio * rowHeight * 1.4)}px` : "50vw"}
+                    priority={!interactive}
                     className="absolute inset-0 h-full w-full object-cover transition duration-300 hover:scale-[1.02]"
                   />
+                </>
+              );
+              return interactive ? (
+                <Link
+                  key={p.id}
+                  href={`/photo/${p.id}`}
+                  onClick={lightbox.onLinkClick(p.id)}
+                  className="relative block overflow-hidden bg-neutral-900"
+                  style={style}
+                >
+                  {inner}
                 </Link>
+              ) : (
+                <div key={p.id} className="relative overflow-hidden break-inside-avoid" style={style}>{inner}</div>
               );
             })}
             {/* Filler so the last row doesn't stretch a lone photo across the page. */}
@@ -81,18 +69,7 @@ export function Gallery({ sections }: { sections: GallerySection[] }) {
           </div>
         </section>
       ))}
-
-      <Lightbox
-        open={index >= 0}
-        index={index}
-        close={() => setIndex(-1)}
-        on={{ view: ({ index: i }) => setIndex(i) }}
-        slides={slides}
-        plugins={[Zoom, Captions]}
-        carousel={{ finite: false, preload: 2 }}
-        captions={{ descriptionTextAlign: "center" }}
-        styles={{ container: { backgroundColor: "rgba(0,0,0,0.95)" } }}
-      />
+      {interactive && lightbox.element}
     </>
   );
 }

@@ -1,0 +1,59 @@
+import { z } from "zod";
+import { BLOCK_TYPES, LAYOUT_TYPES, PAGE_GUIDES } from "./types";
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const gridInt = z.number().int().min(0).max(10_000).nullable();
+
+export const blockDataSchema = z
+  .object({
+    text: z.string().max(20_000).optional(),
+    caption: z.string().max(2_000).optional(),
+    size: z.enum(["normal", "wide", "full"]).optional(),
+    photoIds: z.array(z.string()).max(12).optional(),
+    lat: z.number().min(-90).max(90).optional(),
+    lng: z.number().min(-180).max(180).optional(),
+    zoom: z.number().min(1).max(19).optional(),
+    markers: z
+      .array(z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), label: z.string().max(200).optional() }))
+      .max(100)
+      .optional(),
+    date: day.optional(),
+    label: z.string().max(200).optional(),
+    auto: z.boolean().optional(),
+  })
+  .strip();
+
+export const blockSchema = z.object({
+  id: z.string().min(1).max(64),
+  type: z.enum(BLOCK_TYPES),
+  photoId: z.string().nullable(),
+  data: blockDataSchema,
+  gridX: gridInt,
+  gridY: gridInt,
+  gridW: gridInt,
+  gridH: gridInt,
+});
+
+export const layoutOptionsSchema = z
+  .object({
+    gap: z.number().int().min(0).max(64).optional(),
+    rowHeight: z.number().int().min(120).max(600).optional(),
+    columnWidth: z.number().int().min(160).max(800).optional(),
+    gridColumns: z.number().int().min(4).max(24).optional(),
+    pageGuide: z.enum(PAGE_GUIDES).nullable().optional(),
+  })
+  .strip();
+
+export const albumStateSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and dashes").max(80),
+  description: z.string().max(5_000).nullable(),
+  location: z.string().max(200).nullable(),
+  startDate: day.nullable(),
+  endDate: day.nullable(),
+  coverPhotoId: z.string().nullable(),
+  isPublished: z.boolean(),
+  layoutType: z.enum(LAYOUT_TYPES),
+  layoutOptions: layoutOptionsSchema,
+  blocks: z.array(blockSchema).max(2_000),
+});

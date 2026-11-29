@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { createQueue } from "@/lib/jobs";
 import { getObjectBuffer, putObject } from "@/lib/s3";
 import { readMetadata } from "./exif";
 import { generateImages, variantKey } from "./variants";
@@ -23,9 +24,10 @@ export async function processPhoto(photoId: string): Promise<void> {
       ),
     );
 
-    // The upload already set takenAt from the file date (or upload time); EXIF wins if present.
+    // The upload already set takenAt from the file date (or upload time); EXIF wins if present,
+    // except over a date you set by hand.
     const { takenAtExif, ...exifFields } = meta;
-    const taken = takenAtExif
+    const taken = takenAtExif && photo.takenAtSource !== "MANUAL"
       ? { takenAt: takenAtExif, takenAtSource: "EXIF" as const }
       : { takenAt: photo.takenAt, takenAtSource: photo.takenAtSource };
 
@@ -62,33 +64,11 @@ export async function processPhoto(photoId: string): Promise<void> {
   }
 }
 
-// --- Minimal in-process queue --------------------------------------------------------
-// Image processing is CPU/memory heavy, so at most MAX_CONCURRENT run at once.
-// Kept behind enqueuePhotoProcessing() so it can be swapped for a real job queue later.
-// Nothing is lost on restart: unfinished photos stay PENDING/PROCESSING in the database
-// and resumePendingPhotos() picks them up on server start.
-
-const MAX_CONCURRENT = 2;
-const g = globalThis as unknown as { __photoQueue?: { queue: string[]; queued: Set<string>; running: number } };
-const state = (g.__photoQueue ??= { queue: [], queued: new Set(), running: 0 });
+// Image processing is CPU/memory heavy, so at most 2 run at once.
+const queue = createQueue("process", 2, processPhoto);
 
 export function enqueuePhotoProcessing(photoId: string) {
-  if (state.queued.has(photoId)) return;
-  state.queued.add(photoId);
-  state.queue.push(photoId);
-  pump();
-}
-
-function pump() {
-  while (state.running < MAX_CONCURRENT && state.queue.length) {
-    const id = state.queue.shift()!;
-    state.running++;
-    processPhoto(id).finally(() => {
-      state.running--;
-      state.queued.delete(id);
-      pump();
-    });
-  }
+  queue.enqueue(photoId);
 }
 
 export async function resumePendingPhotos() {

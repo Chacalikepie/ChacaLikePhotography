@@ -1,0 +1,137 @@
+import type { Album, AlbumBlock as DbBlock, Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { publicPhotoSelect, publicWhere, toPublicPhoto } from "@/lib/photos/public";
+import type { PublicPhoto } from "@/lib/photos/types";
+import { photoIdsInOrder } from "./blocks";
+import type { AlbumBlock, AlbumState, BlockData, LayoutOptions, PhotoMap } from "./types";
+
+const toDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+
+export function toAlbumBlock(b: DbBlock): AlbumBlock {
+  return {
+    id: b.id,
+    type: b.type,
+    photoId: b.photoId,
+    data: (b.data ?? {}) as BlockData,
+    gridX: b.gridX,
+    gridY: b.gridY,
+    gridW: b.gridW,
+    gridH: b.gridH,
+  };
+}
+
+export function toAlbumState(album: Album & { blocks: DbBlock[] }): AlbumState {
+  return {
+    title: album.title,
+    slug: album.slug,
+    description: album.description,
+    location: album.location,
+    startDate: toDay(album.startDate),
+    endDate: toDay(album.endDate),
+    coverPhotoId: album.coverPhotoId,
+    isPublished: album.isPublished,
+    layoutType: album.layoutType,
+    layoutOptions: (album.layoutOptions ?? {}) as LayoutOptions,
+    blocks: album.blocks.map(toAlbumBlock),
+  };
+}
+
+const orderedBlocks = { blocks: { orderBy: { order: "asc" } } } satisfies Prisma.AlbumInclude;
+
+async function photoMap(ids: string[], where: Prisma.PhotoWhereInput): Promise<PhotoMap> {
+  if (!ids.length) return {};
+  const rows = await db.photo.findMany({ where: { ...where, id: { in: ids } }, select: publicPhotoSelect });
+  return Object.fromEntries(rows.filter((r) => r.variants.length).map((r) => [r.id, toPublicPhoto(r)]));
+}
+
+/** Everything the album editor needs, including photos that are private or still processing. */
+export async function getAlbumForEditor(id: string) {
+  const album = await db.album.findUnique({ where: { id }, include: orderedBlocks });
+  if (!album) return null;
+  const state = toAlbumState(album);
+  const ids = [...photoIdsInOrder(state.blocks), ...(state.coverPhotoId ? [state.coverPhotoId] : [])];
+  return { id: album.id, state, photos: await photoMap(ids, { status: "READY" }) };
+}
+
+/** Published album for the public site. Hidden photos are dropped. */
+export async function getPublishedAlbum(slug: string) {
+  const album = await db.album.findFirst({ where: { slug, isPublished: true }, include: orderedBlocks });
+  if (!album) return null;
+  return withPublicPhotos(album);
+}
+
+/** Any album (published or not), as the public site would show it. Used by the print route. */
+export async function getAlbumForPrint(id: string) {
+  const album = await db.album.findUnique({ where: { id }, include: orderedBlocks });
+  return album ? withPublicPhotos(album, { status: "READY" }) : null;
+}
+
+async function withPublicPhotos(album: Album & { blocks: DbBlock[] }, where: Prisma.PhotoWhereInput = publicWhere) {
+  const state = toAlbumState(album);
+  const ids = [...photoIdsInOrder(state.blocks), ...(state.coverPhotoId ? [state.coverPhotoId] : [])];
+  const photos = await photoMap(ids, where);
+  return { id: album.id, state, photos, cover: coverOf(state, photos) };
+}
+
+export function coverOf(state: Pick<AlbumState, "coverPhotoId" | "blocks">, photos: PhotoMap): PublicPhoto | null {
+  if (state.coverPhotoId && photos[state.coverPhotoId]) return photos[state.coverPhotoId];
+  const first = photoIdsInOrder(state.blocks).find((id) => photos[id]);
+  return first ? photos[first] : null;
+}
+
+export type AlbumCard = {
+  id: string;
+  slug: string;
+  title: string;
+  location: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  isPublished: boolean;
+  photoCount: number;
+  cover: PublicPhoto | null;
+};
+
+/** Album cards with a cover photo each. `publishedOnly` for the public site. */
+export async function getAlbumCards(opts: { publishedOnly: boolean; take?: number }): Promise<AlbumCard[]> {
+  const albums = await db.album.findMany({
+    where: opts.publishedOnly ? { isPublished: true } : {},
+    orderBy: [{ order: "asc" }, { createdAt: "desc" }],
+    take: opts.take,
+    include: {
+      blocks: { where: { type: { in: ["PHOTO", "PHOTO_GROUP"] } }, orderBy: { order: "asc" } },
+    },
+  });
+
+  // Look up one candidate cover per album in a single query.
+  const candidates = albums.map((a) => a.coverPhotoId ?? photoIdsInOrder(a.blocks.map(toAlbumBlock))[0]).filter(Boolean) as string[];
+  const photos = await photoMap(candidates, opts.publishedOnly ? publicWhere : { status: "READY" });
+
+  return albums.map((a) => {
+    const blocks = a.blocks.map(toAlbumBlock);
+    return {
+      id: a.id,
+      slug: a.slug,
+      title: a.title,
+      location: a.location,
+      startDate: toDay(a.startDate),
+      endDate: toDay(a.endDate),
+      isPublished: a.isPublished,
+      photoCount: photoIdsInOrder(blocks).length,
+      cover: coverOf({ coverPhotoId: a.coverPhotoId, blocks }, photos),
+    };
+  });
+}
+
+/** Library photos for the editor's photo picker (READY only, newest first, optional date range). */
+export async function getPickerPhotos(range: { from?: string; to?: string }): Promise<PublicPhoto[]> {
+  const takenAt: Prisma.DateTimeFilter = {};
+  if (range.from) takenAt.gte = new Date(`${range.from}T00:00:00.000Z`);
+  if (range.to) takenAt.lt = new Date(Date.parse(`${range.to}T00:00:00.000Z`) + 86_400_000);
+  const rows = await db.photo.findMany({
+    where: { status: "READY", ...(range.from || range.to ? { takenAt } : {}) },
+    select: publicPhotoSelect,
+    orderBy: [{ takenAt: "desc" }, { id: "asc" }],
+    take: 2_000,
+  });
+  return rows.filter((r) => r.variants.length).map(toPublicPhoto);
+}

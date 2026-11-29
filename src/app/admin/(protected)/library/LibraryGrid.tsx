@@ -1,0 +1,195 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { addPhotosToAlbum, createAlbum } from "@/lib/albums/actions";
+import { deletePhotos, setPhotoFlags } from "@/lib/photos/actions";
+import type { YearGroup } from "@/lib/photos/group";
+import type { LibraryPhoto } from "@/lib/photos/queries";
+import { RetryButton } from "./client";
+
+export type LibraryItem = Omit<LibraryPhoto, "takenAt"> & { takenAt: string };
+
+/** Date-grouped library grid. Click a photo to edit it, or switch to Select for bulk actions. */
+export function LibraryGrid({ groups, albums }: { groups: YearGroup<LibraryItem>[]; albums: { id: string; title: string }[] }) {
+  const router = useRouter();
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busy, startBusy] = useTransition();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const ids = [...selected];
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const selectMany = (list: LibraryItem[]) =>
+    setSelected((s) => {
+      const all = list.every((p) => s.has(p.id));
+      const n = new Set(s);
+      list.forEach((p) => (all ? n.delete(p.id) : n.add(p.id)));
+      return n;
+    });
+
+  const run = (fn: () => Promise<unknown>, done?: string) =>
+    startBusy(async () => {
+      await fn();
+      setNotice(done ?? null);
+      router.refresh();
+    });
+
+  const exitSelect = () => { setSelecting(false); setSelected(new Set()); setConfirmDelete(false); };
+
+  return (
+    <div className="space-y-6">
+      {/* Toolbar */}
+      <div className="sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-2 border-b border-neutral-800 bg-neutral-950/95 px-4 py-2 text-sm backdrop-blur sm:-mx-6 sm:px-6">
+        {!selecting ? (
+          <button onClick={() => setSelecting(true)} className="rounded border border-neutral-700 px-3 py-1.5 hover:border-neutral-500">Select</button>
+        ) : (
+          <>
+            <span className="mr-2 font-medium">{selected.size} selected</span>
+            <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isFavorite: true }), "Marked as favourites")}>★ Favourite</ToolbarButton>
+            <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isFavorite: false }))}>☆ Unfavourite</ToolbarButton>
+            <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isPublic: false }), "Hidden from the public site")}>Hide</ToolbarButton>
+            <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isPublic: true }), "Shown on the public site")}>Show</ToolbarButton>
+            <select
+              disabled={!ids.length || busy}
+              value=""
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === "__new") {
+                  const fd = new FormData();
+                  fd.set("title", "New album");
+                  ids.forEach((id) => fd.append("photoIds", id));
+                  startBusy(() => createAlbum(fd)); // redirects to the new album's editor
+                } else if (v) {
+                  run(async () => {
+                    const res = await addPhotosToAlbum(v, ids);
+                    if (res.ok) setNotice(`Added ${res.added} photo${res.added === 1 ? "" : "s"} to ${albums.find((a) => a.id === v)?.title}`);
+                  });
+                }
+              }}
+              className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 disabled:opacity-40"
+            >
+              <option value="">Add to album…</option>
+              <option value="__new">+ New album</option>
+              {albums.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
+            </select>
+            {confirmDelete ? (
+              <span className="flex items-center gap-2">
+                <span className="text-red-300">Delete {ids.length} photo{ids.length === 1 ? "" : "s"} permanently?</span>
+                <button
+                  disabled={busy}
+                  onClick={() => run(async () => { await deletePhotos(ids); setSelected(new Set()); setConfirmDelete(false); }, "Deleted")}
+                  className="rounded bg-red-600 px-3 py-1.5 font-medium"
+                >
+                  Delete
+                </button>
+                <button onClick={() => setConfirmDelete(false)} className="text-neutral-400">Cancel</button>
+              </span>
+            ) : (
+              <ToolbarButton disabled={!ids.length || busy} onClick={() => setConfirmDelete(true)} danger>Delete…</ToolbarButton>
+            )}
+            <button onClick={exitSelect} className="ml-auto px-2 text-neutral-400 hover:text-white">Done</button>
+          </>
+        )}
+        {busy && <span className="text-neutral-500">Working…</span>}
+        {!busy && notice && <span className="text-emerald-400">{notice}</span>}
+      </div>
+
+      {groups.map((y) => (
+        <section key={y.year} className="space-y-6">
+          <h2 className="text-xl font-semibold">
+            {y.year} <span className="text-sm font-normal text-neutral-500">{y.count} photos</span>
+          </h2>
+          {y.months.map((m) => (
+            <div key={m.key} className="space-y-2">
+              <h3 className="flex items-center gap-3 text-sm font-medium text-neutral-400">
+                {m.label} · {m.photos.length}
+                {selecting && (
+                  <button onClick={() => selectMany(m.photos)} className="text-xs text-neutral-500 underline hover:text-white">
+                    {m.photos.every((p) => selected.has(p.id)) ? "Deselect month" : "Select month"}
+                  </button>
+                )}
+              </h3>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
+                {m.photos.map((p) => (
+                  <Tile key={p.id} photo={p} selecting={selecting} selected={selected.has(p.id)} onToggle={() => toggle(p.id)} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function ToolbarButton({ children, onClick, disabled, danger }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; danger?: boolean }) {
+  return (
+    <button
+      onClick={onClick} disabled={disabled}
+      className={`rounded border px-3 py-1.5 disabled:opacity-40 ${danger ? "border-red-900 text-red-300 hover:border-red-700" : "border-neutral-700 hover:border-neutral-500"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Tile({ photo, selecting, selected, onToggle }: { photo: LibraryItem; selecting: boolean; selected: boolean; onToggle: () => void }) {
+  const date = new Date(photo.takenAt).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const body = (
+    <>
+      {photo.thumbUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={photo.thumbUrl} alt={photo.originalFilename} loading="lazy"
+          className={`h-full w-full object-cover ${photo.isPublic ? "" : "opacity-50"}`}
+          style={photo.placeholder ? { backgroundImage: `url(${photo.placeholder})`, backgroundSize: "cover" } : undefined}
+        />
+      ) : (
+        <div className="flex h-full items-center justify-center p-2 text-center text-xs text-neutral-500">
+          {photo.status === "FAILED" ? "Processing failed" : "Processing…"}
+        </div>
+      )}
+      <div className="absolute left-1 top-1 flex gap-1 text-[11px]">
+        {photo.isFavorite && <span className="rounded bg-black/70 px-1 text-amber-300">★</span>}
+        {!photo.isPublic && <span className="rounded bg-black/70 px-1 text-neutral-300">Hidden</span>}
+      </div>
+      <span className="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-gradient-to-t from-black/80 to-transparent px-2 pb-1 pt-4 text-[11px] text-neutral-200 opacity-0 transition group-hover:opacity-100">
+        {date}
+        {photo.takenAtSource === "FILE" && <span className="rounded bg-neutral-700 px-1" title="No capture date in the photo's metadata, so the file date was used">file date</span>}
+        {photo.takenAtSource === "UPLOAD" && <span className="rounded bg-neutral-700 px-1">upload date</span>}
+        {photo.takenAtSource === "MANUAL" && <span className="rounded bg-neutral-700 px-1">set by hand</span>}
+      </span>
+      {selecting && (
+        <span className={`absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full border text-xs ${selected ? "border-white bg-white text-black" : "border-white/70 bg-black/40"}`}>
+          {selected && "✓"}
+        </span>
+      )}
+    </>
+  );
+
+  const cls = `group relative block aspect-square overflow-hidden rounded-lg bg-neutral-900 ${selected ? "ring-2 ring-white" : ""}`;
+  return (
+    <div className="relative" title={photo.originalFilename}>
+      {selecting ? (
+        <button onClick={onToggle} className={`${cls} w-full`}>{body}</button>
+      ) : (
+        <Link href={`/admin/photos/${photo.id}`} className={cls}>{body}</Link>
+      )}
+      {photo.status === "FAILED" && (
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-1 rounded-t-lg bg-red-950/90 px-2 py-1 text-[11px]">
+          <span className="truncate text-red-200" title={photo.error ?? undefined}>Failed</span>
+          <RetryButton photoId={photo.id} />
+        </div>
+      )}
+    </div>
+  );
+}

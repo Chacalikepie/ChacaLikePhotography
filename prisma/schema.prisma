@@ -18,6 +18,7 @@ enum TakenAtSource {
   EXIF
   FILE
   UPLOAD
+  MANUAL // set by hand in the admin; never overwritten by EXIF
 }
 
 enum LayoutType {

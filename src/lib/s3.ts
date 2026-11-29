@@ -1,4 +1,5 @@
 import {
+  DeleteObjectsCommand,
   GetObjectCommand,
   PutObjectCommand,
   S3Client,
@@ -67,6 +68,18 @@ export function putObject(key: string, body: Buffer, contentType: string) {
       CacheControl: "public, max-age=31536000, immutable",
     }),
   );
+}
+
+export async function deleteObjects(keys: string[]) {
+  // S3 allows up to 1000 keys per request.
+  for (let i = 0; i < keys.length; i += 1000) {
+    await s3().send(
+      new DeleteObjectsCommand({
+        Bucket: bucket(),
+        Delete: { Objects: keys.slice(i, i + 1000).map((Key) => ({ Key })), Quiet: true },
+      }),
+    );
+  }
 }
 
 /** Public URL for objects under the publicly readable `variants/` prefix. */

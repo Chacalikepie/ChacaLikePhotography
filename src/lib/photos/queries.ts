@@ -13,6 +13,7 @@ const libraryPhoto = {
   height: true,
   placeholder: true,
   isFavorite: true,
+  isPublic: true,
   variants: { where: { size: "thumb", format: "webp" }, select: { key: true } },
 } satisfies Prisma.PhotoSelect;
 
