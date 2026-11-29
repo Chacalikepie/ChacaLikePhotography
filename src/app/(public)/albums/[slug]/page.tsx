@@ -23,6 +23,9 @@ export default async function AlbumPage({ params }: Props) {
   const album = await getPublishedAlbum((await params).slug);
   if (!album) notFound();
 
+  // Story albums are books: the cover page carries the title, so no separate header.
+  if (album.state.layoutType === "STORY") return <LayoutRenderer album={album.state} photos={album.photos} />;
+
   return (
     <div className="space-y-10">
       <AlbumHeader album={album.state} />

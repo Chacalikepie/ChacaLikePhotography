@@ -24,3 +24,13 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Story (book) split pages: photo and text side by side when the page is landscape,
+   stacked when it's taller than wide (phones). Queries the page's own shape, so
+   thumbnails and PDFs match the full-size page. */
+@container (min-aspect-ratio: 1 / 1) {
+  .book-split { flex-direction: row; }
+  .book-split.book-split-reverse { flex-direction: row-reverse; }
+  .book-split > .book-split-photo { height: 100%; width: 50%; }
+  .book-split > .book-split-text { width: 50%; }
+}

@@ -2,7 +2,7 @@ import type { Album, AlbumBlock as DbBlock, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { publicPhotoSelect, publicWhere, toPublicPhoto } from "@/lib/photos/public";
 import type { PublicPhoto } from "@/lib/photos/types";
-import { photoIdsInOrder } from "./blocks";
+import { allPhotoIds, photoIdsInOrder } from "./blocks";
 import type { AlbumBlock, AlbumState, BlockData, LayoutOptions, PhotoMap } from "./types";
 
 const toDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -49,7 +49,7 @@ export async function getAlbumForEditor(id: string) {
   const album = await db.album.findUnique({ where: { id }, include: orderedBlocks });
   if (!album) return null;
   const state = toAlbumState(album);
-  const ids = [...photoIdsInOrder(state.blocks), ...(state.coverPhotoId ? [state.coverPhotoId] : [])];
+  const ids = [...allPhotoIds(state.blocks), ...(state.coverPhotoId ? [state.coverPhotoId] : [])];
   return { id: album.id, state, photos: await photoMap(ids, { status: "READY" }) };
 }
 
@@ -68,7 +68,7 @@ export async function getAlbumForPrint(id: string) {
 
 async function withPublicPhotos(album: Album & { blocks: DbBlock[] }, where: Prisma.PhotoWhereInput = publicWhere) {
   const state = toAlbumState(album);
-  const ids = [...photoIdsInOrder(state.blocks), ...(state.coverPhotoId ? [state.coverPhotoId] : [])];
+  const ids = [...allPhotoIds(state.blocks), ...(state.coverPhotoId ? [state.coverPhotoId] : [])];
   const photos = await photoMap(ids, where);
   return { id: album.id, state, photos, cover: coverOf(state, photos) };
 }

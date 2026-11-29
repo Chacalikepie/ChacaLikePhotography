@@ -46,13 +46,17 @@ export default async function PrintAlbumPage({
   const cover = album.cover ? photos[album.cover.id] ?? album.cover : null;
   const ordered = photoIdsInOrder(album.state.blocks).map((pid) => photos[pid]).filter(Boolean);
   const box = { widthMm: g.content.widthMm, heightMm: g.content.heightMm };
+  // Story albums are books with their own cover page.
+  const isBook = album.state.layoutType === "STORY";
 
   return (
     <div className="print-root">
       <style>{`
         @page { size: ${g.page.widthMm}mm ${g.page.heightMm}mm; margin: ${g.pageMarginMm}mm; }
         html, body { margin: 0 !important; background: #fff !important; color: #111 !important; }
-        .print-root { width: ${box.widthMm}mm; }
+        /* A hair wider than the page so mm→px rounding never leaves a white sliver at the edge;
+           the page edge clips the extra. */
+        .print-root { width: ${box.widthMm + 0.5}mm; }
         .print-page { break-after: page; break-inside: avoid; overflow: hidden; }
         .print-flow { break-after: page; }
         .print-root > :last-child { break-after: auto; }
@@ -61,7 +65,7 @@ export default async function PrintAlbumPage({
         .leaflet-control-zoom { display: none; }
       `}</style>
 
-      {options.cover && (
+      {options.cover && !isBook && (
         <section className="print-page flex flex-col" style={{ height: pageHeight(box) }}>
           {cover && <PhotoImage photo={cover} sizes="100vw" priority className="min-h-0 w-full flex-1 object-cover" />}
           <div className="py-[8mm]">
@@ -71,7 +75,7 @@ export default async function PrintAlbumPage({
       )}
 
       <div className="print-flow">
-        {!options.cover && (album.state.layoutType === "STORY" || album.state.layoutType === "JUSTIFIED" || album.state.layoutType === "MASONRY") && (
+        {!options.cover && (album.state.layoutType === "JUSTIFIED" || album.state.layoutType === "MASONRY") && (
           <div className="mb-[8mm]"><AlbumHeader album={album.state} /></div>
         )}
         <LayoutRenderer album={album.state} photos={photos} print={box} />

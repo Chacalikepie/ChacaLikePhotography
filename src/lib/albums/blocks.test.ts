@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   addPhotoBlocks,
   ensureGridPlacement,
-  insertDayMarkers,
   makeBlock,
   paginateGrid,
   photoIdsInOrder,
@@ -55,6 +54,15 @@ describe("reorderSubset", () => {
 });
 
 describe("removePhotoFromBlocks", () => {
+  it("also takes the photo off Story pages", () => {
+    const page = makeBlock("PAGE", {
+      data: { template: "GRID", photoIds: ["a", "b"], cells: [{ id: "c1", photoId: "a", x: 0, y: 0, w: 6, h: 8 }] },
+    });
+    const [out] = removePhotoFromBlocks([page], "a");
+    expect(out.data.photoIds).toEqual(["b"]);
+    expect(out.data.cells).toEqual([]);
+  });
+
   it("removes the photo block and empties groups", () => {
     const out = removePhotoFromBlocks(
       [photo("a"), makeBlock("PHOTO_GROUP", { data: { photoIds: ["a"] } }), makeBlock("PHOTO_GROUP", { data: { photoIds: ["a", "b"] } })],
@@ -62,28 +70,6 @@ describe("removePhotoFromBlocks", () => {
     );
     expect(out).toHaveLength(1);
     expect(out[0].data.photoIds).toEqual(["b"]);
-  });
-});
-
-describe("insertDayMarkers", () => {
-  const takenAt = {
-    a: "2024-07-15T09:00:00.000Z",
-    b: "2024-07-15T18:00:00.000Z",
-    c: "2024-07-17T08:00:00.000Z",
-  };
-
-  it("adds a marker before each new day, numbered from the first day", () => {
-    const out = insertDayMarkers([photo("a"), photo("b"), text("note"), photo("c")], takenAt);
-    expect(out.map((b) => (b.type === "DATE_MARKER" ? b.data.label : b.photoId ?? b.data.text))).toEqual([
-      "Day 1", "a", "b", "note", "Day 3", "c",
-    ]);
-  });
-
-  it("replaces its own old markers but keeps hand-made ones", () => {
-    const manual = makeBlock("DATE_MARKER", { data: { label: "Arrival" } });
-    const once = insertDayMarkers([manual, photo("a"), photo("c")], takenAt);
-    const twice = insertDayMarkers(once, takenAt);
-    expect(twice.filter((b) => b.type === "DATE_MARKER").map((b) => b.data.label)).toEqual(["Arrival", "Day 1", "Day 3"]);
   });
 });
 

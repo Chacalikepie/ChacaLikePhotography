@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { addPhotoBlocks, photoIdsInOrder, slugify } from "./blocks";
+import { addPhotoBlocks, allPhotoIds, slugify } from "./blocks";
 import { getPickerPhotos, toAlbumBlock } from "./queries";
 import { albumStateSchema } from "./schema";
 import type { AlbumState } from "./types";
@@ -64,13 +64,26 @@ export async function saveAlbum(id: string, input: AlbumState): Promise<SaveResu
   if (slugClash) return { ok: false, error: `Another album already uses the link "${s.slug}"` };
 
   // Drop references to photos that were deleted from the library meanwhile.
-  const referenced = [...new Set([...photoIdsInOrder(s.blocks), ...(s.coverPhotoId ? [s.coverPhotoId] : [])])];
+  const referenced = [...new Set([...allPhotoIds(s.blocks), ...(s.coverPhotoId ? [s.coverPhotoId] : [])])];
   const existing = new Set(
     (await db.photo.findMany({ where: { id: { in: referenced } }, select: { id: true } })).map((p) => p.id),
   );
   const blocks = s.blocks
     .filter((b) => b.type !== "PHOTO" || (b.photoId && existing.has(b.photoId)))
-    .map((b) => (b.type === "PHOTO_GROUP" ? { ...b, data: { ...b.data, photoIds: (b.data.photoIds ?? []).filter((p) => existing.has(p)) } } : b));
+    .map((b) => {
+      if (b.type === "PHOTO_GROUP") return { ...b, data: { ...b.data, photoIds: (b.data.photoIds ?? []).filter((p) => existing.has(p)) } };
+      if (b.type === "PAGE") {
+        return {
+          ...b,
+          data: {
+            ...b.data,
+            photoIds: b.data.photoIds?.filter((p) => existing.has(p)),
+            cells: b.data.cells?.filter((c) => !c.photoId || existing.has(c.photoId)),
+          },
+        };
+      }
+      return b;
+    });
 
   try {
     await db.$transaction([

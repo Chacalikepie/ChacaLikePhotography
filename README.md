@@ -14,8 +14,10 @@ A photography portfolio. You upload photos and they're organized automatically b
 - **Albums:** six layouts that all share the same content, so switching layouts loses nothing:
   - Justified rows, Masonry, Slideshow, Full bleed
   - **Custom grid:** drag and resize photos and text, with page-break guides for print
-  - **Story:** headings, text, photo pairs, maps and automatic "Day N" markers
-- **PDF export:** A4, Letter, A3, or 8×8″ / 12×12″ photobook. Options:
+  - **Story:** a book. Pages are 3:2 sheets, and scrolling moves one page at a time. Each page has a template:
+    - Cover, Story (photo + day marker, heading and text, or mirrored), One image, Picture tiles, Custom grid, Map, Text
+    - "Auto-layout pages" makes a first draft: a cover, then a story page per day followed by tile pages
+- **PDF export:** A4, Letter, A3, 8×8″ / 12×12″ photobook, or 12×8″ landscape (one Story page per PDF page). Options:
   - Margins, bleed, crop marks (TrimBox/BleedBox are set in the PDF)
   - Cover page, photo notes page
   - Full-resolution originals for print
@@ -42,7 +44,7 @@ npm run dev
 
 Tests:
 - `npm test`: unit tests, layout render tests, and one real Chromium PDF render.
-- `E2E_ADMIN_PASSWORD=… npm run e2e`: full browser run against the running dev server (login → upload → album in every layout → publish → PDF). It creates its own test photos and album, then deletes them.
+- `E2E_ADMIN_PASSWORD=… npm run e2e`: full browser run against the running dev server (login → upload → album in every layout → book pages → publish → PDF). It creates its own test photos (dated 2001) and album, then deletes them. `npm run e2e:clean` removes any left behind, and nothing else.
 
 Supported uploads: JPEG, PNG, WebP, TIFF, AVIF. HEIC isn't supported, so export iPhone photos as JPEG.
 

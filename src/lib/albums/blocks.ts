@@ -95,48 +95,35 @@ export function reorderSubset(
 
 export function removePhotoFromBlocks(blocks: AlbumBlock[], photoId: string): AlbumBlock[] {
   return blocks
-    .map((b) =>
-      b.type === "PHOTO_GROUP"
-        ? { ...b, data: { ...b.data, photoIds: (b.data.photoIds ?? []).filter((id) => id !== photoId) } }
-        : b,
-    )
+    .map((b) => {
+      if (b.type === "PHOTO_GROUP") {
+        return { ...b, data: { ...b.data, photoIds: (b.data.photoIds ?? []).filter((id) => id !== photoId) } };
+      }
+      if (b.type === "PAGE") {
+        return {
+          ...b,
+          data: {
+            ...b.data,
+            photoIds: b.data.photoIds?.filter((id) => id !== photoId),
+            cells: b.data.cells?.filter((c) => c.photoId !== photoId),
+          },
+        };
+      }
+      return b;
+    })
     .filter((b) => !(b.type === "PHOTO" && b.photoId === photoId))
     .filter((b) => !(b.type === "PHOTO_GROUP" && !(b.data.photoIds ?? []).length));
 }
 
-/** Calendar day of a wall-clock-as-UTC timestamp. */
-const dayOf = (iso: string) => iso.slice(0, 10);
-
-/**
- * Replace previously auto-inserted day markers with fresh ones: one before the first photo
- * of each new calendar day ("Day 1", "Day 2", ... counted from the first day in the album).
- * Hand-made markers are left alone.
- */
-export function insertDayMarkers(blocks: AlbumBlock[], takenAtById: Record<string, string>): AlbumBlock[] {
-  const kept = blocks.filter((b) => !(b.type === "DATE_MARKER" && b.data.auto));
-  const firstPhotoOf = (b: AlbumBlock) =>
-    b.type === "PHOTO" ? b.photoId : b.type === "PHOTO_GROUP" ? b.data.photoIds?.[0] ?? null : null;
-
-  const days = kept
-    .map((b) => firstPhotoOf(b))
-    .filter((id): id is string => !!id && !!takenAtById[id])
-    .map((id) => dayOf(takenAtById[id]));
-  const firstDay = days.length ? [...days].sort()[0] : null;
-  if (!firstDay) return kept;
-
-  const out: AlbumBlock[] = [];
-  let currentDay: string | null = null;
-  for (const b of kept) {
-    const id = firstPhotoOf(b);
-    const day = id && takenAtById[id] ? dayOf(takenAtById[id]) : null;
-    if (day && day !== currentDay) {
-      currentDay = day;
-      const n = Math.round((Date.parse(day) - Date.parse(firstDay)) / 86_400_000) + 1;
-      out.push(makeBlock("DATE_MARKER", { data: { date: day, label: `Day ${n}`, auto: true } }));
-    }
-    out.push(b);
+/** Every photo the album refers to: its photos plus any placed on Story pages. */
+export function allPhotoIds(blocks: AlbumBlock[]): string[] {
+  const ids = new Set(photoIdsInOrder(blocks));
+  for (const b of blocks) {
+    if (b.type !== "PAGE") continue;
+    b.data.photoIds?.forEach((id) => ids.add(id));
+    b.data.cells?.forEach((c) => c.photoId && ids.add(c.photoId));
   }
-  return out;
+  return [...ids];
 }
 
 /** Split grid blocks into printable pages of `rowsPerPage` rows; y is made page-relative. */

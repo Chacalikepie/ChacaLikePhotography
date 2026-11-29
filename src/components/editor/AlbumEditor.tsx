@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { deleteAlbum, saveAlbum } from "@/lib/albums/actions";
-import { addPhotoBlocks, insertDayMarkers, photoIdsInOrder, removePhotoFromBlocks, slugify } from "@/lib/albums/blocks";
+import { addPhotoBlocks, photoIdsInOrder, removePhotoFromBlocks, slugify } from "@/lib/albums/blocks";
 import { LAYOUT_INFO, LAYOUT_TYPES, type AlbumBlock, type AlbumState, type LayoutOptions, type PhotoMap } from "@/lib/albums/types";
 import type { PublicPhoto } from "@/lib/photos/types";
 import { AlbumHeader } from "@/components/layouts/AlbumHeader";
@@ -12,7 +12,7 @@ import { ExportDialog } from "./ExportDialog";
 import { GridEditor } from "./GridEditor";
 import { PhotoPicker } from "./PhotoPicker";
 import { SortablePhotos } from "./SortablePhotos";
-import { StoryEditor } from "./StoryEditor";
+import { BookEditor } from "./book/BookEditor";
 import { useAutosave, type SaveStatus } from "./useAutosave";
 
 type Tab = "arrange" | "details" | "preview";
@@ -113,15 +113,6 @@ export function AlbumEditor({
           </button>
         ))}
         <div className="ml-auto flex gap-2 pb-1">
-          {state.layoutType === "STORY" && (
-            <button
-              onClick={() => setBlocks((b) => insertDayMarkers(b, takenAtById))}
-              className="rounded border border-neutral-700 px-3 py-1.5 text-sm hover:border-neutral-500"
-              title="Add a 'Day N' marker before the first photo of each day. Run again after reordering."
-            >
-              Insert day markers
-            </button>
-          )}
           <button onClick={() => setPicking(true)} className="rounded bg-white px-3 py-1.5 text-sm font-medium text-black">
             Add photos
           </button>
@@ -134,7 +125,13 @@ export function AlbumEditor({
           {state.layoutType === "CUSTOM_GRID" ? (
             <GridEditor blocks={state.blocks} photos={photos} options={state.layoutOptions} setBlocks={setBlocks} setOptions={setOptions} />
           ) : state.layoutType === "STORY" ? (
-            <StoryEditor blocks={state.blocks} photos={photos} albumPhotoIds={albumPhotoIds} setBlocks={setBlocks} />
+            <BookEditor
+              album={state}
+              photos={photos}
+              takenAtById={takenAtById}
+              setBlocks={setBlocks}
+              setOptions={setOptions}
+            />
           ) : (
             <SortablePhotos
               blocks={state.blocks}
@@ -164,8 +161,8 @@ export function AlbumEditor({
 
       {tab === "preview" && (
         <div className="space-y-10 rounded-xl border border-neutral-800 p-4 sm:p-8">
-          <AlbumHeader album={state} />
-          <LayoutRenderer album={state} photos={photos} />
+          {state.layoutType !== "STORY" && <AlbumHeader album={state} />}
+          <LayoutRenderer album={state} photos={photos} embedded />
         </div>
       )}
 

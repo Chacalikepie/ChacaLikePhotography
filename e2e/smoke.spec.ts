@@ -5,13 +5,12 @@
  *
  *   E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… npm run e2e
  */
-import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
-import { PrismaClient } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
+import { cleanupE2E } from "./cleanup";
 
 try { process.loadEnvFile(".env"); } catch { /* env may come from the shell instead */ }
 
@@ -28,10 +27,10 @@ test.skip(!PASSWORD, "Set E2E_ADMIN_PASSWORD (and E2E_ADMIN_EMAIL) to run the sm
 async function makeFixtures() {
   fs.mkdirSync(OUT, { recursive: true });
   const specs = [
-    { name: "e2e-1.jpg", w: 2400, h: 1600, date: "2024:07:15 09:00:00" },
-    { name: "e2e-2.jpg", w: 1600, h: 2400, date: "2024:07:15 18:30:00" },
-    { name: "e2e-3.jpg", w: 2000, h: 2000, date: "2024:07:16 10:00:00" },
-    { name: "e2e-4.jpg", w: 3000, h: 1500, date: "2024:07:17 12:00:00" },
+    { name: "e2e-1.jpg", w: 2400, h: 1600, date: "2001:07:15 09:00:00" },
+    { name: "e2e-2.jpg", w: 1600, h: 2400, date: "2001:07:15 18:30:00" },
+    { name: "e2e-3.jpg", w: 2000, h: 2000, date: "2001:07:16 10:00:00" },
+    { name: "e2e-4.jpg", w: 3000, h: 1500, date: "2001:07:17 12:00:00" },
     { name: "e2e-5.png", w: 1200, h: 800, date: null }, // no EXIF → falls back to the file date
   ];
   const files: string[] = [];
@@ -65,29 +64,7 @@ async function waitSaved(page: Page) {
 
 test.afterAll(async () => {
   // Remove everything this run created, from the database and storage (E2E_KEEP=1 to inspect).
-  if (process.env.E2E_KEEP) return;
-  const db = new PrismaClient();
-  try {
-    const photos = await db.photo.findMany({ where: { originalFilename: { startsWith: `${RUN}-e2e-` } }, select: { id: true, originalKey: true } });
-    const albums = await db.album.findMany({ where: { title: ALBUM_TITLE }, select: { id: true } });
-    const s3 = new S3Client({
-      endpoint: process.env.S3_ENDPOINT, region: process.env.S3_REGION ?? "us-east-1",
-      forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
-      credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! },
-    });
-    const keys = photos.map((p) => p.originalKey);
-    for (const prefix of [...photos.map((p) => `variants/${p.id}/`), ...albums.map((a) => `exports/${a.id}/`)]) {
-      const list = await s3.send(new ListObjectsV2Command({ Bucket: process.env.S3_BUCKET, Prefix: prefix }));
-      keys.push(...(list.Contents ?? []).map((o) => o.Key!));
-    }
-    if (keys.length) {
-      await s3.send(new DeleteObjectsCommand({ Bucket: process.env.S3_BUCKET, Delete: { Objects: keys.map((Key) => ({ Key })) } }));
-    }
-    await db.album.deleteMany({ where: { id: { in: albums.map((a) => a.id) } } });
-    await db.photo.deleteMany({ where: { id: { in: photos.map((p) => p.id) } } });
-  } finally {
-    await db.$disconnect();
-  }
+  if (!process.env.E2E_KEEP) await cleanupE2E(RUN);
 });
 
 test("admin pages require login", async ({ page, request }) => {
@@ -106,9 +83,9 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await expect(page.getByText(`${files.length} uploaded`)).toBeVisible({ timeout: 60_000 });
 
   // --- Library: processed and grouped by capture date ----------------------------------
-  await page.goto("/admin/library?year=2024");
+  await page.goto("/admin/library?year=2001");
   await expect(page.getByText(/^Processing/)).toHaveCount(0, { timeout: 90_000 });
-  await expect(page.getByText("July 2024 · 4")).toBeVisible();
+  await expect(page.getByText("July 2001 · 4")).toBeVisible();
   await expect(page.locator("img[src*='/variants/']")).toHaveCount(4);
 
   // The PNG had no EXIF, so it's under the file's date with a "file date" badge.
@@ -117,7 +94,7 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
 
   // Fix its date by hand from the photo page.
   await page.locator(`a[href^="/admin/photos/"]`).filter({ has: page.locator(`img[alt="${RUN}-e2e-5.png"]`) }).click();
-  await page.getByLabel(/Date taken/).fill("2024-07-16T12:00");
+  await page.getByLabel(/Date taken/).fill("2001-07-16T12:00");
   await page.getByLabel("Title").fill("Harbour at noon");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -132,8 +109,8 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   // Pick the trip's photos by date range.
   await page.getByRole("button", { name: "Add photos" }).first().click();
   const picker = page.getByRole("dialog", { name: "Add photos" });
-  await picker.getByLabel("From").fill("2024-07-15");
-  await picker.getByLabel("To").fill("2024-07-17");
+  await picker.getByLabel("From").fill("2001-07-15");
+  await picker.getByLabel("To").fill("2001-07-17");
   await expect(picker.getByRole("button", { name: "Select all (5)" })).toBeVisible();
   await picker.getByRole("button", { name: "Select all (5)" }).click();
   await picker.getByRole("button", { name: "Add 5 photos" }).click();
@@ -148,13 +125,29 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
     if (layout === "Custom grid") await expect(page.locator(".react-grid-item")).toHaveCount(5);
   }
 
-  // Story: automatic day markers + a heading.
-  await page.getByRole("button", { name: "Insert day markers" }).click();
-  await expect(page.locator('input[value="Day 1"]')).toBeVisible();
-  await expect(page.locator('input[value="Day 3"]')).toBeVisible();
-  await page.getByRole("button", { name: "Insert block here" }).first().click();
-  await page.getByRole("button", { name: "Heading", exact: true }).click();
-  await page.getByPlaceholder("Heading").first().fill("Three days by the sea");
+  // Story is a book: pages are generated by day (cover, then a story page per day + the rest).
+  // (Test photos are dated July 2001 so they never mix with real photos in the library.)
+  // Days: Jul 15 (2 photos), Jul 16 (2, incl. the PNG we re-dated), Jul 17 (1) → 1 + 2 + 2 + 1 pages.
+  const thumbs = page.getByRole("button", { name: /^Page \d+:/ });
+  await expect(thumbs).toHaveCount(6);
+  await expect(page.getByRole("button", { name: "Page 1: Cover" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Page 2: Story" })).toBeVisible();
+
+  // Write the first day's story.
+  await page.getByRole("button", { name: "Page 2: Story" }).click();
+  await expect(page.getByPlaceholder("e.g. Day 2")).toHaveValue("Day 1");
+  await page.getByPlaceholder("Heading (optional)").fill("Three days by the sea");
+  await page.getByPlaceholder(/Tell the story/).fill("We arrived at dawn.\n\nThe water was cold.");
+
+  // Turn page 3 into a custom grid page, then add a closing text page.
+  await page.getByRole("button", { name: /^Page 3:/ }).click();
+  await page.getByRole("radio", { name: "Custom grid" }).click();
+  await expect(page.locator(".react-grid-item")).toHaveCount(1);
+  await page.getByRole("button", { name: "Page 6: Story" }).click();
+  await page.getByRole("button", { name: "+ Add page" }).click();
+  await page.getByRole("button", { name: /^Text Heading and text only/ }).click();
+  await expect(thumbs).toHaveCount(7);
+  await page.getByPlaceholder("Heading (optional)").fill("The end");
 
   // Details + publish.
   await page.getByRole("button", { name: "details" }).click();
@@ -169,21 +162,27 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   const visitor = await browser.newContext();
   const pub = await visitor.newPage();
   await pub.goto(viewHref!);
-  await expect(pub.getByRole("heading", { name: ALBUM_TITLE })).toBeVisible();
-  await expect(pub.getByText("Three days by the sea")).toBeVisible();
-  await expect(pub.getByText("Day 1", { exact: true })).toBeVisible();
-  await expect(pub.getByText(/July 15 – 17, 2024/)).toBeVisible();
-  // Photos were added oldest first, so the story runs Day 1 → Day 3.
-  const story = await pub.locator("article").innerText();
-  expect(story.indexOf("DAY 1")).toBeLessThan(story.indexOf("DAY 3"));
-  await pub.locator("article a[href^='/photo/']").first().click();
+  await expect(pub.getByRole("heading", { name: ALBUM_TITLE })).toBeVisible(); // cover page
+  await expect(pub.getByText(/July 15 – 17, 2001/)).toBeVisible();
+  await expect(pub.getByText("1 / 7")).toBeVisible(); // page counter
+  // Scrolling moves one page at a time.
+  await pub.keyboard.press("PageDown");
+  await expect(pub.getByText("2 / 7")).toBeVisible();
+  await expect(pub.getByRole("heading", { name: "Three days by the sea" })).toBeInViewport();
+  await expect(pub.getByText("The water was cold.")).toBeVisible();
+  await pub.getByRole("button", { name: "Next page" }).click();
+  await expect(pub.getByText("3 / 7")).toBeVisible();
+  // Pages run in order, Day 1 → Day 3.
+  const book = await pub.locator("main").innerText();
+  expect(book.indexOf("DAY 1")).toBeLessThan(book.indexOf("DAY 3"));
+  await pub.getByRole("button", { name: /^View / }).first().click();
   await expect(pub.locator(".yarl__container")).toBeVisible(); // lightbox
   await pub.keyboard.press("Escape");
 
   await pub.goto("/albums");
   await expect(pub.getByText(ALBUM_TITLE)).toBeVisible();
-  await pub.goto("/timeline?year=2024");
-  await expect(pub.getByText("July 2024")).toBeVisible();
+  await pub.goto("/timeline?year=2001");
+  await expect(pub.getByText("July 2001")).toBeVisible();
   // GPS never reaches public HTML.
   expect(await pub.content()).not.toMatch(/"lat"|"lng"/);
   await visitor.close();
@@ -191,7 +190,8 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   // --- PDF export -----------------------------------------------------------------------
   await page.getByRole("button", { name: "Export PDF" }).click();
   const dialog = page.getByRole("dialog", { name: "Export PDF" });
-  await dialog.getByLabel("Paper size").selectOption("SQUARE_8");
+  // Story defaults to the 12 × 8" landscape book size, edge to edge.
+  await expect(dialog.getByLabel("Paper size")).toHaveValue("LANDSCAPE_12X8");
   await dialog.getByLabel("Add 3 mm bleed").check();
   await dialog.getByLabel(/Photo notes/).check();
   await dialog.getByRole("button", { name: "Create PDF" }).click();
@@ -205,9 +205,10 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   fs.writeFileSync(path.join(OUT, `${RUN}-album.pdf`), bytes);
 
   const pdf = await PDFDocument.load(bytes);
-  // Cover + story pages + notes page.
-  expect(pdf.getPageCount()).toBeGreaterThanOrEqual(3);
+  // 7 book pages + the photo notes page.
+  expect(pdf.getPageCount()).toBe(8);
   const mm = (pt: number) => (pt * 25.4) / 72;
-  expect(mm(pdf.getPage(0).getTrimBox().width)).toBeCloseTo(203.2, 0);
-  expect(mm(pdf.getPage(0).getWidth())).toBeCloseTo(209.2, 0); // 8" + 2 × 3 mm bleed
+  expect(mm(pdf.getPage(0).getTrimBox().width)).toBeCloseTo(304.8, 0);
+  expect(mm(pdf.getPage(0).getTrimBox().height)).toBeCloseTo(203.2, 0);
+  expect(mm(pdf.getPage(0).getWidth())).toBeCloseTo(310.8, 0); // 12" + 2 × 3 mm bleed
 });

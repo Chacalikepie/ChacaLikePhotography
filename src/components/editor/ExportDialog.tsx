@@ -21,7 +21,7 @@ const DEFAULTS: ExportOptions = {
 const NOTES: Partial<Record<LayoutType, string>> = {
   SLIDESHOW: "Slideshows print one photo per page.",
   CUSTOM_GRID: "The grid is split into pages. Turn on page breaks in the grid editor to see where they fall (portrait, 12 mm margin).",
-  STORY: "Maps print as they look on screen.",
+  STORY: "Each book page becomes one PDF page. 12 × 8\" landscape matches the pages exactly; other sizes stretch them to fit.",
 };
 
 export function ExportDialog({
@@ -32,7 +32,10 @@ export function ExportDialog({
   layoutType: LayoutType;
   onClose: () => void;
 }) {
-  const [o, setO] = useState<ExportOptions>(DEFAULTS);
+  // Story albums are 3:2 books: default to the matching landscape photobook, edge to edge.
+  const [o, setO] = useState<ExportOptions>(
+    layoutType === "STORY" ? { ...DEFAULTS, pageSize: "LANDSCAPE_12X8", marginMm: 0, cover: false } : DEFAULTS,
+  );
   const [exports, setExports] = useState<ExportRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -64,7 +67,7 @@ export function ExportDialog({
     else await load();
   }
 
-  const square = o.pageSize.startsWith("SQUARE");
+  const fixedOrientation = o.pageSize.startsWith("SQUARE") || PAGE_SIZES[o.pageSize].fixed;
   const select = "rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5";
 
   return (
@@ -91,7 +94,7 @@ export function ExportDialog({
           </label>
           <label className="space-y-1">
             <span className="block text-neutral-400">Orientation</span>
-            <select disabled={square} value={o.orientation} onChange={(e) => set({ orientation: e.target.value as ExportOptions["orientation"] })} className={`${select} w-full disabled:opacity-40`}>
+            <select disabled={fixedOrientation} value={o.orientation} onChange={(e) => set({ orientation: e.target.value as ExportOptions["orientation"] })} className={`${select} w-full disabled:opacity-40`}>
               <option value="portrait">Portrait</option>
               <option value="landscape">Landscape</option>
             </select>
@@ -129,9 +132,11 @@ export function ExportDialog({
 
         <fieldset className="space-y-2">
           <legend className="mb-1 text-neutral-400">Pages</legend>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={o.cover} onChange={(e) => set({ cover: e.target.checked })} /> Cover page (cover photo, title, dates)
-          </label>
+          {layoutType !== "STORY" && (
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={o.cover} onChange={(e) => set({ cover: e.target.checked })} /> Cover page (cover photo, title, dates)
+            </label>
+          )}
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={o.details} onChange={(e) => set({ details: e.target.checked })} /> Photo notes at the end (captions, dates, camera settings)
           </label>

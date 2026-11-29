@@ -1,10 +1,10 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { addPhotoBlocks, insertDayMarkers, makeBlock } from "@/lib/albums/blocks";
+import { addPhotoBlocks, makeBlock } from "@/lib/albums/blocks";
+import { convertToBook, makePage } from "@/lib/albums/book";
 import { LAYOUT_TYPES, type AlbumState, type PhotoMap } from "@/lib/albums/types";
 import type { PublicPhoto } from "@/lib/photos/types";
 import { LayoutRenderer } from "./LayoutRenderer";
-import { keepWithNext } from "./StoryLayout";
 
 const photo = (id: string, w: number, h: number, day: number): PublicPhoto => ({
   id, title: null, caption: `Caption ${id}`, alt: `Alt ${id}`, width: w, height: h, placeholder: null,
@@ -17,18 +17,22 @@ const photos: PhotoMap = Object.fromEntries(
   [photo("a", 3000, 2000, 15), photo("b", 2000, 3000, 15), photo("c", 3000, 3000, 16), photo("d", 4000, 2000, 17)].map((p) => [p.id, p]),
 );
 
-function album(layoutType: AlbumState["layoutType"]): Pick<AlbumState, "layoutType" | "layoutOptions" | "blocks"> {
-  let blocks = addPhotoBlocks([], ["a", "b", "c"]);
-  blocks = [
-    makeBlock("HEADING", { data: { text: "Our trip" } }),
-    ...blocks,
-    makeBlock("TEXT", { data: { text: "First paragraph.\n\nSecond paragraph." } }),
-    makeBlock("PHOTO_GROUP", { data: { photoIds: ["d"], caption: "Group" } }),
-    makeBlock("MAP", { data: { lat: 35, lng: 135, zoom: 6, markers: [{ lat: 35, lng: 135, label: "Kyoto" }] } }),
-    makeBlock("DIVIDER"),
+const takenAt = Object.fromEntries(Object.values(photos).map((p) => [p.id, p.takenAt]));
+
+function album(layoutType: AlbumState["layoutType"]): Pick<AlbumState, "layoutType" | "layoutOptions" | "blocks" | "title"> {
+  let blocks = [
+    ...addPhotoBlocks([], ["a", "b", "c", "d"]),
+    makeBlock("TEXT", { data: { text: "A note" }, gridX: 0, gridY: 8, gridW: 12, gridH: 2 }),
   ];
-  blocks = insertDayMarkers(blocks, Object.fromEntries(Object.values(photos).map((p) => [p.id, p.takenAt])));
-  return { layoutType, layoutOptions: {}, blocks };
+  if (layoutType === "STORY") {
+    blocks = convertToBook(blocks, takenAt, null);
+    blocks.push(
+      makePage("TEXT", { heading: "Our trip", text: "First paragraph.\n\nSecond paragraph." }),
+      makePage("GRID", { photoIds: ["a", "b"], cells: [{ id: "c1", photoId: "a", x: 0, y: 0, w: 8, h: 8 }, { id: "c2", photoId: "b", x: 8, y: 0, w: 4, h: 8 }] }),
+      makePage("MAP", { heading: "Where we went", lat: 35, lng: 135, zoom: 6, markers: [{ lat: 35, lng: 135, label: "Kyoto" }] }),
+    );
+  }
+  return { layoutType, layoutOptions: {}, blocks, title: "Summer by the sea" };
 }
 
 describe("LayoutRenderer", () => {
@@ -45,24 +49,28 @@ describe("LayoutRenderer", () => {
     });
   }
 
-  it("STORY shows text, day markers and captions", () => {
-    const html = renderToString(<LayoutRenderer album={album("STORY")} photos={photos} />);
-    expect(html).toContain("Our trip");
-    expect(html).toContain("Second paragraph.");
+  it("STORY renders a book: cover title, day markers, text and grid pages", () => {
+    const html = renderToString(<LayoutRenderer album={album("STORY")} photos={photos} embedded />);
+    expect(html).toContain("Summer by the sea"); // cover uses the album title
     expect(html).toContain("Day 1");
     expect(html).toContain("Day 3");
-    expect(html).toContain("Caption a");
+    expect(html).toContain("Second paragraph.");
+    expect(html).toContain("https://cdn.test/d/");
   });
 
-  it("STORY keeps headings and day markers with the block after them", () => {
-    const blocks = album("STORY").blocks;
-    for (const group of keepWithNext(blocks)) {
-      // Only the last block in a group may be a non-heading/marker; headings never end a group
-      // unless they're the very last block.
-      group.slice(0, -1).forEach((b) => expect(["HEADING", "DATE_MARKER"]).toContain(b.type));
-    }
-    const firstGroup = keepWithNext(blocks)[0];
-    expect(firstGroup.map((b) => b.type)).toEqual(["HEADING", "DATE_MARKER", "PHOTO"]);
+  it("STORY prints one book page per PDF page", () => {
+    const a = album("STORY");
+    const pages = a.blocks.filter((b) => b.type === "PAGE").length;
+    const html = renderToString(<LayoutRenderer album={a} photos={photos} print={{ widthMm: 304.8, heightMm: 203.2 }} />);
+    expect(html.match(/class="print-page"/g)).toHaveLength(pages);
+  });
+
+  it("STORY works for albums that have no pages yet", () => {
+    const html = renderToString(
+      <LayoutRenderer album={{ layoutType: "STORY", layoutOptions: {}, blocks: addPhotoBlocks([], ["a", "d"]), title: "T" }} photos={photos} />,
+    );
+    expect(html).toContain("Day 1");
+    expect(html).toContain("Page 1 of 3"); // cover + one story page per day
   });
 
   it("FULL_BLEED print puts one photo per page", () => {

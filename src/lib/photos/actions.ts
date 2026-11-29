@@ -58,16 +58,18 @@ export async function deletePhotos(photoIds: string[]) {
     where: { id: { in: ids.parse(photoIds) } },
     select: { id: true, originalKey: true, variants: { select: { key: true } } },
   });
-  // Clear photo groups that mention these photos (they're stored in JSON, so no cascade).
+  // Photo groups and Story pages refer to photos inside JSON, so there's no cascade: tidy them here.
   const gone = new Set(rows.map((r) => r.id));
-  const groups = await db.albumBlock.findMany({ where: { type: "PHOTO_GROUP" } });
-  const groupUpdates = groups
+  const jsonBlocks = await db.albumBlock.findMany({ where: { type: { in: ["PHOTO_GROUP", "PAGE"] } } });
+  const groupUpdates = jsonBlocks
     .map((g) => {
-      const list = ((g.data as { photoIds?: string[] })?.photoIds ?? []);
-      const kept = list.filter((p) => !gone.has(p));
-      return kept.length === list.length ? null : { id: g.id, data: { ...(g.data as object), photoIds: kept } };
+      const data = (g.data ?? {}) as { photoIds?: string[]; cells?: { photoId: string | null }[] };
+      const photoIds = data.photoIds?.filter((p) => !gone.has(p));
+      const cells = data.cells?.filter((c) => !c.photoId || !gone.has(c.photoId));
+      const changed = photoIds?.length !== data.photoIds?.length || cells?.length !== data.cells?.length;
+      return changed ? { id: g.id, data: { ...data, photoIds, cells } } : null;
     })
-    .filter((u): u is { id: string; data: { photoIds: string[] } } => !!u);
+    .filter((u): u is { id: string; data: { photoIds: string[] | undefined; cells: { photoId: string | null }[] | undefined } } => !!u);
 
   await db.$transaction([
     ...groupUpdates.map((u) => db.albumBlock.update({ where: { id: u.id }, data: { data: u.data } })),

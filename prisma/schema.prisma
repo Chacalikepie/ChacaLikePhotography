@@ -40,6 +40,7 @@ enum BlockType {
   MAP
   DIVIDER
   DATE_MARKER
+  PAGE // one page of a Story (book) album; content and template live in `data`
 }
 
 enum JobStatus {
