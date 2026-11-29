@@ -23,6 +23,11 @@ describe("groupByYearMonth", () => {
     expect(y.months[0].month).toBe(1);
   });
 
+  it("accepts ISO strings", () => {
+    const [y] = groupByYearMonth([{ id: "a", takenAt: "2022-05-01T00:00:00.000Z" }]);
+    expect(y.months[0].label).toBe("May 2022");
+  });
+
   it("handles empty input", () => {
     expect(groupByYearMonth([])).toEqual([]);
   });

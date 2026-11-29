@@ -6,14 +6,19 @@ export type YearGroup<T> = { year: number; months: MonthGroup<T>[]; count: numbe
 const monthName = (m: number) =>
   new Date(Date.UTC(2000, m - 1, 1)).toLocaleString("en", { month: "long", timeZone: "UTC" });
 
-/** Group photos (newest first) into year → month. takenAt is wall-clock-as-UTC. */
-export function groupByYearMonth<T extends { takenAt: Date }>(photos: T[]): YearGroup<T>[] {
-  const sorted = [...photos].sort((a, b) => b.takenAt.getTime() - a.takenAt.getTime());
+/**
+ * Group photos (newest first) into year → month. takenAt is wall-clock-as-UTC,
+ * as a Date (server) or ISO string (client-safe data).
+ */
+export function groupByYearMonth<T extends { takenAt: Date | string }>(photos: T[]): YearGroup<T>[] {
+  const time = (p: T) => new Date(p.takenAt).getTime();
+  const sorted = [...photos].sort((a, b) => time(b) - time(a));
   const years: YearGroup<T>[] = [];
 
   for (const photo of sorted) {
-    const year = photo.takenAt.getUTCFullYear();
-    const month = photo.takenAt.getUTCMonth() + 1;
+    const d = new Date(photo.takenAt);
+    const year = d.getUTCFullYear();
+    const month = d.getUTCMonth() + 1;
 
     let y = years.at(-1);
     if (!y || y.year !== year) years.push((y = { year, months: [], count: 0 }));

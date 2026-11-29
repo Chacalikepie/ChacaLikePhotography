@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { authConfig } from "./auth.config";
 
 const credentialsSchema = z.object({
   email: z.string().email(),
@@ -10,8 +11,7 @@ const credentialsSchema = z.object({
 
 // Single-admin auth: the only valid account is defined by env vars.
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  session: { strategy: "jwt" },
-  pages: { signIn: "/admin/login" },
+  ...authConfig,
   providers: [
     Credentials({
       credentials: { email: {}, password: {} },
@@ -31,15 +31,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
     }),
   ],
-  callbacks: {
-    // Used by middleware: only /admin/* (except login) requires a session.
-    authorized({ auth, request }) {
-      const { pathname } = request.nextUrl;
-      if (pathname.startsWith("/admin/login")) return true;
-      if (pathname.startsWith("/admin")) return !!auth?.user;
-      return true;
-    },
-  },
 });
 
 /** Guard for API route handlers and server actions. */
