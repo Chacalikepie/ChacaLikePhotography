@@ -50,7 +50,7 @@ export default async function PrintAlbumPage({
   const isBook = album.state.layoutType === "STORY";
 
   return (
-    <div className="print-root">
+    <div className="print-root keep-palette">
       <style>{`
         @page { size: ${g.page.widthMm}mm ${g.page.heightMm}mm; margin: ${g.pageMarginMm}mm; }
         html, body { margin: 0 !important; background: #fff !important; color: #111 !important; }

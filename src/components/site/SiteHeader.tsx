@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ThemeToggle } from "./ThemeToggle";
 
 const nav = [
   { href: "/", label: "Home" },
@@ -54,6 +55,7 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
+        <ThemeToggle className={`ml-auto ${overlay ? "text-white/85 hover:text-white" : "text-neutral-400 hover:text-white"}`} />
       </div>
     </header>
   );

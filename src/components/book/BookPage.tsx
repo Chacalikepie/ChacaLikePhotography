@@ -41,7 +41,8 @@ export function BookPage({ page, photos, album, paper, mode, onOpen }: Props) {
   return (
     // The outer box is the size container; the inner box's cqw units then measure this page
     // (an element's own font-size can't use its own container's units).
-    <div className={`relative h-full w-full overflow-hidden ${p.page}`} style={{ containerType: "size" } as CSSProperties}>
+    // keep-palette: the page's paper setting decides its colours, not the site theme.
+    <div className={`keep-palette relative h-full w-full overflow-hidden ${p.page}`} style={{ containerType: "size" } as CSSProperties}>
     <div
       className="h-full w-full"
       // Base font size scales with the page; web pages never go below a readable size.

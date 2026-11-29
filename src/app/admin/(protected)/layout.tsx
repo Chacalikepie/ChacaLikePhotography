@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth, signOut } from "@/lib/auth";
+import { ThemeToggle } from "@/components/site/ThemeToggle";
 
 const nav = [
   { href: "/admin", label: "Dashboard" },
@@ -24,8 +25,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <Link key={n.href} href={n.href} className="hover:text-white">{n.label}</Link>
           ))}
         </nav>
+        <ThemeToggle className="ml-auto text-neutral-400 hover:text-white" />
         <form
-          className="ml-auto"
           action={async () => {
             "use server";
             await signOut({ redirectTo: "/" });

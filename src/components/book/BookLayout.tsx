@@ -116,7 +116,7 @@ function SnappingBook({
           style={{ height: "calc(100svh - var(--book-header, 0px))" }}
         >
           <div
-            className="h-full w-full overflow-hidden rounded-sm shadow-2xl shadow-black/60 sm:aspect-[3/2] sm:h-auto"
+            className="h-full w-full overflow-hidden rounded-sm shadow-2xl shadow-black/60 ring-1 ring-neutral-800 sm:aspect-[3/2] sm:h-auto"
             style={{ maxWidth: "calc((100svh - var(--book-header, 0px) - 3rem) * 1.5)" }}
           >
             <BookPage page={page} photos={photos} album={album} paper={paper} mode="web" onOpen={onOpen} />

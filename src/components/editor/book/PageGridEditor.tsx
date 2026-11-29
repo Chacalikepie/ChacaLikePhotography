@@ -66,7 +66,7 @@ export function PageGridEditor({
         <button onClick={addText} className="rounded border border-neutral-700 px-3 py-1 hover:border-neutral-500">+ Text box</button>
         <span className="text-neutral-500">Drag to move, drag a corner to resize. Choose photos below.</span>
       </div>
-      <div ref={ref} className={`relative overflow-hidden rounded-sm shadow-2xl shadow-black/50 ${paper === "dark" ? "bg-neutral-900" : "bg-[#f6f4ef]"}`} style={{ height: height || undefined, aspectRatio: "3 / 2" }}>
+      <div ref={ref} className={`keep-palette relative overflow-hidden rounded-sm shadow-2xl shadow-black/50 ${paper === "dark" ? "bg-neutral-900" : "bg-[#f6f4ef]"}`} style={{ height: height || undefined, aspectRatio: "3 / 2" }}>
         {width > 0 && (
           <GridLayout
             width={width}

@@ -15,6 +15,7 @@ A photography portfolio. You upload photos and they're organized automatically b
   - Home: a random photo fills the screen (portrait on phones, landscape elsewhere), with your albums in masonry below.
   - Photos: every public photo in masonry (or rows), filterable by tag, year and favourites, with newest/oldest order. More load as you scroll, and filters live in the URL so views can be shared.
   - Albums, timeline, tag pages, photo pages, lightbox.
+- **Light and dark mode:** a toggle in the site and admin headers. It follows the device setting until you pick one, and remembers your choice. Story book pages keep their own paper colour, and PDFs are unaffected.
 - **Albums:** six layouts that all share the same content, so switching layouts loses nothing:
   - Justified rows, Masonry, Slideshow, Full bleed
   - **Custom grid:** drag and resize photos and text, with page-break guides for print
