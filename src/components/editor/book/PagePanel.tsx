@@ -142,13 +142,21 @@ export function PagePanel({
         {DAY_TEMPLATES.has(t) && (
           <div className="flex flex-wrap gap-2">
             <label className="min-w-40 flex-1 space-y-1">
-              <span className="block text-neutral-400">Day marker</span>
-              <input value={page.data.label ?? ""} onChange={(e) => onChange({ label: e.target.value })} placeholder="e.g. Day 2" className={input} />
+              <span className="block text-neutral-400">Day marker <span className="text-neutral-600">(optional)</span></span>
+              <input
+                value={page.data.label ?? ""}
+                // The date is part of the marker, so clearing the marker clears the date too.
+                onChange={(e) => onChange(e.target.value ? { label: e.target.value } : { label: "", date: undefined })}
+                placeholder="e.g. Day 2 (leave empty for no marker or date)"
+                className={input}
+              />
             </label>
-            <label className="space-y-1">
-              <span className="block text-neutral-400">Date</span>
-              <input type="date" value={page.data.date ?? ""} onChange={(e) => onChange({ date: e.target.value || undefined })} className={input} />
-            </label>
+            {page.data.label && (
+              <label className="space-y-1">
+                <span className="block text-neutral-400">Date <span className="text-neutral-600">(optional)</span></span>
+                <input type="date" value={page.data.date ?? ""} onChange={(e) => onChange({ date: e.target.value || undefined })} className={input} />
+              </label>
+            )}
           </div>
         )}
 

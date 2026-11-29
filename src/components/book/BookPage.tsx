@@ -199,9 +199,10 @@ function TextBlock({
   const empty = !label && !date && !heading && !text;
   return (
     <div className={center ? "text-center" : ""}>
-      {(label || date) && (
+      {/* The date belongs to the day marker: no marker, no date. */}
+      {label && (
         <p className={`mb-[1.2em] inline-flex items-baseline gap-[0.8em] border-b pb-[0.4em] text-[0.75em] ${rule}`}>
-          {label && <span className="font-semibold uppercase tracking-[0.2em]">{label}</span>}
+          <span className="font-semibold uppercase tracking-[0.2em]">{label}</span>
           {date && <span className={muted}>{formatTakenDate(`${date}T00:00:00.000Z`)}</span>}
         </p>
       )}

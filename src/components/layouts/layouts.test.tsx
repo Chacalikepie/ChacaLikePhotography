@@ -58,6 +58,20 @@ describe("LayoutRenderer", () => {
     expect(html).toContain("https://cdn.test/d/");
   });
 
+  it("STORY only shows a date as part of a day marker", () => {
+    const page = (data: Parameters<typeof makePage>[1]) =>
+      renderToString(
+        <LayoutRenderer
+          album={{ layoutType: "STORY", layoutOptions: {}, blocks: [makePage("TEXT", { heading: "Notes", ...data })], title: "T" }}
+          photos={photos}
+          embedded
+        />,
+      );
+    expect(page({ date: "2024-07-15" })).not.toContain("July 15, 2024"); // no marker → no date
+    expect(page({ label: "Day 1", date: "2024-07-15" })).toContain("July 15, 2024");
+    expect(page({ label: "Day 1" })).toContain("Day 1"); // a marker without a date is fine
+  });
+
   it("STORY prints one book page per PDF page", () => {
     const a = album("STORY");
     const pages = a.blocks.filter((b) => b.type === "PAGE").length;
