@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PhotoStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum TakenAtSource {
+  EXIF
+  FILE
+  UPLOAD
+}
+
+enum LayoutType {
+  MASONRY
+  JUSTIFIED
+  SLIDESHOW
+  FULL_BLEED
+  CUSTOM_GRID
+  STORY
+}
+
+enum BlockType {
+  PHOTO
+  PHOTO_GROUP
+  TEXT
+  HEADING
+  MAP
+  DIVIDER
+  DATE_MARKER
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+}
+
+model Photo {
+  id               String        @id @default(cuid())
+  hash             String        @unique // sha256 of original, for duplicate detection
+  originalKey      String
+  originalFilename String
+  mimeType         String
+  width            Int?
+  height           Int?
+
+  takenAt       DateTime
+  takenAtSource TakenAtSource
+
+  cameraMake  String?
+  cameraModel String?
+  lens        String?
+  focalLength Float?
+  aperture    Float?
+  shutter     String?
+  iso         Int?
+  lat         Float?
+  lng         Float?
+
+  title       String?
+  caption     String?
+  alt         String?
+  placeholder String? // tiny base64 data URI
+  isFavorite  Boolean @default(false)
+  isPublic    Boolean @default(true)
+
+  status    PhotoStatus @default(PENDING)
+  error     String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  variants    PhotoVariant[]
+  blocks      AlbumBlock[]
+  coverOf     Album[]        @relation("AlbumCover")
+  tags        PhotoTag[]
+
+  @@index([takenAt])
+  @@index([status])
+}
+
+model PhotoVariant {
+  id      String @id @default(cuid())
+  photoId String
+  size    String // thumb | medium | large
+  format  String // webp | avif
+  key     String
+  width   Int
+  height  Int
+
+  photo Photo @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@unique([photoId, size, format])
+}
+
+model Album {
+  id            String     @id @default(cuid())
+  slug          String     @unique
+  title         String
+  description   String?
+  coverPhotoId  String?
+  startDate     DateTime?
+  endDate       DateTime?
+  location      String?
+  layoutType    LayoutType @default(JUSTIFIED)
+  layoutOptions Json       @default("{}")
+  isPublished   Boolean    @default(false)
+  order         Int        @default(0)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  coverPhoto Photo?        @relation("AlbumCover", fields: [coverPhotoId], references: [id], onDelete: SetNull)
+  blocks     AlbumBlock[]
+  exports    AlbumExport[]
+}
+
+model AlbumBlock {
+  id      String    @id @default(cuid())
+  albumId String
+  order   Int
+  type    BlockType
+  photoId String?
+  data    Json      @default("{}") // text, photoIds for groups, map coords, etc.
+
+  // CUSTOM_GRID placement
+  gridX Int?
+  gridY Int?
+  gridW Int?
+  gridH Int?
+
+  album Album  @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  photo Photo? @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@index([albumId, order])
+}
+
+model AlbumExport {
+  id        String    @id @default(cuid())
+  albumId   String
+  options   Json
+  status    JobStatus @default(PENDING)
+  key       String?
+  error     String?
+  createdAt DateTime  @default(now())
+
+  album Album @relation(fields: [albumId], references: [id], onDelete: Cascade)
+}
+
+model Tag {
+  id     String     @id @default(cuid())
+  name   String     @unique
+  photos PhotoTag[]
+}
+
+model PhotoTag {
+  photoId String
+  tagId   String
+
+  photo Photo @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  tag   Tag   @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([photoId, tagId])
+}
