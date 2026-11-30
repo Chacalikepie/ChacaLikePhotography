@@ -30,10 +30,15 @@ export function AlbumMasonry({ albums }: { albums: AlbumCard[] }) {
           ) : (
             <div className="aspect-[4/3]" />
           )}
-          {/* Title over the bottom-left of the cover, on a soft shadow so it reads on any photo. */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-4 pb-4 pt-16 text-white sm:px-5 sm:pb-5">
-            <h3 className="text-xl font-semibold drop-shadow">{a.title}</h3>
-            <p className="text-sm text-white/80">
+          {/* Title over the bottom-left of the cover, with no fade over the photo. White text
+              with a shadow behind the letters keeps it readable on any photo, in either theme
+              (keep-palette stops light mode turning the text dark). */}
+          <div
+            className="keep-palette pointer-events-none absolute bottom-0 left-0 px-4 pb-4 text-white sm:px-5 sm:pb-5"
+            style={{ textShadow: "0 1px 3px rgb(0 0 0 / 0.8), 0 0 14px rgb(0 0 0 / 0.55)" }}
+          >
+            <h3 className="text-xl font-semibold">{a.title}</h3>
+            <p className="text-sm text-white/90">
               {[a.location, formatDateRange(a.startDate, a.endDate), `${a.photoCount} photo${a.photoCount === 1 ? "" : "s"}`]
                 .filter(Boolean)
                 .join(" · ")}
