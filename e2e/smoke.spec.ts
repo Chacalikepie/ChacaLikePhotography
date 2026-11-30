@@ -213,6 +213,12 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await expect(pub.locator("main section picture img")).toBeVisible();
   const heroBox = await pub.locator("main section").first().boundingBox();
   expect(heroBox!.height).toBeGreaterThanOrEqual((pub.viewportSize()!.height) - 1); // fills the screen
+  // Clicking the hero shows the whole photo with its details (date and time always present).
+  await pub.getByRole("button", { name: /^View photo/ }).click();
+  await expect(pub.locator(".yarl__container")).toBeVisible();
+  await expect(pub.locator(".yarl__slide_description").first()).toContainText(/\d{4} at \d{1,2}:\d{2}/);
+  await pub.keyboard.press("Escape");
+  await expect(pub.locator(".yarl__container")).toHaveCount(0);
   await expect(pub.getByRole("heading", { name: "Albums" })).toBeAttached();
   await expect(pub.getByRole("link", { name: new RegExp(ALBUM_TITLE) })).toBeAttached();
 

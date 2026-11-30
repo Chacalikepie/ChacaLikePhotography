@@ -2,9 +2,11 @@ import Link from "next/link";
 import { AlbumMasonry } from "@/components/gallery/AlbumMasonry";
 import { PhotoMasonry } from "@/components/gallery/PhotoMasonry";
 import { getAlbumCards } from "@/lib/albums/queries";
-import { formatTakenDate, toSrcSet } from "@/lib/photos/format";
+import { formatTakenDate } from "@/lib/photos/format";
 import { getHeroPhotos, getPublicPhotos } from "@/lib/photos/public";
 import type { PublicPhoto } from "@/lib/photos/types";
+import { getPhotoTags } from "@/lib/tags/queries";
+import { HeroPhoto } from "@/components/site/HeroPhoto";
 
 // A new random photo on every visit.
 export const dynamic = "force-dynamic";
@@ -13,6 +15,11 @@ export default async function Home() {
   const [hero, albums] = await Promise.all([getHeroPhotos(), getAlbumCards({ publishedOnly: true })]);
   // No albums yet: show recent photos below the hero instead.
   const recent = albums.length ? [] : await getPublicPhotos({ take: 30 });
+  // Tags for the hero photos' details view (they're public photos, so their tags are too).
+  const heroIds = [...new Set([hero.landscape?.id, hero.portrait?.id].filter((x): x is string => !!x))];
+  const heroTags = Object.fromEntries(
+    await Promise.all(heroIds.map(async (id) => [id, (await getPhotoTags(id)).map((t) => t.name)] as const)),
+  );
 
   if (!hero.landscape && !albums.length) {
     return (
@@ -25,7 +32,7 @@ export default async function Home() {
 
   return (
     <div className="space-y-16">
-      {hero.landscape && hero.portrait && <Hero landscape={hero.landscape} portrait={hero.portrait} />}
+      {hero.landscape && hero.portrait && <Hero landscape={hero.landscape} portrait={hero.portrait} tags={heroTags} />}
 
       <section id="albums" className="scroll-mt-28 space-y-6">
         <div className="flex items-baseline justify-between">
@@ -39,27 +46,16 @@ export default async function Home() {
 }
 
 /**
- * Full-screen random photo behind the (transparent) header. One <picture>, so the browser
- * downloads only the photo for the current screen shape: the portrait pick on portrait
- * screens (phones), the landscape pick otherwise.
+ * Full-screen random photo behind the (transparent) header; click it for the whole photo
+ * with its details (see HeroPhoto).
  */
-function Hero({ landscape, portrait }: { landscape: PublicPhoto; portrait: PublicPhoto }) {
+function Hero({ landscape, portrait, tags }: { landscape: PublicPhoto; portrait: PublicPhoto; tags: Record<string, string[]> }) {
   const credit = (p: PublicPhoto) => p.title ?? formatTakenDate(p.takenAt);
   const same = landscape.id === portrait.id;
   return (
     // Break out of the page's max-width and top padding to fill the whole viewport.
     <section className="relative left-1/2 -mt-8 h-[100svh] w-screen -translate-x-1/2 overflow-hidden bg-neutral-900">
-      <picture>
-        {!same && <source media="(orientation: portrait)" srcSet={toSrcSet(portrait.sources)} sizes="100vw" />}
-        <img
-          src={landscape.sources.at(-1)!.src}
-          srcSet={toSrcSet(landscape.sources)}
-          sizes="100vw"
-          alt={landscape.alt}
-          fetchPriority="high"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-      </picture>
+      <HeroPhoto landscape={landscape} portrait={portrait} tags={tags} />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-neutral-950/80 to-transparent" />
       {[
         { photo: landscape, cls: same ? "" : "portrait:hidden" },
