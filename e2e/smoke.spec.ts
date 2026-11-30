@@ -185,7 +185,16 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await expect(pub.getByRole("heading", { name: ALBUM_TITLE })).toBeVisible(); // cover page
   await expect(pub.getByText(/July 15 – 17, 2001/)).toBeVisible();
   await expect(pub.getByText("1 / 7")).toBeVisible(); // page counter
-  // Scrolling moves one page at a time.
+  // Pages fill the window. Scrolling into the book lines up the cover and hides the site
+  // header; after that, scrolling moves one page at a time.
+  const header = pub.locator("header[data-site-header]");
+  await expect(header).toBeInViewport();
+  await pub.keyboard.press("PageDown");
+  await expect(pub.locator("html")).toHaveAttribute("data-book-immersive", "");
+  await expect(header).not.toBeInViewport();
+  const cover = await pub.locator("section[aria-label='Page 1 of 7']").boundingBox();
+  const viewport = pub.viewportSize()!;
+  expect(cover).toMatchObject({ x: 0, y: 0, width: viewport.width, height: viewport.height });
   await pub.keyboard.press("PageDown");
   await expect(pub.getByText("2 / 7")).toBeVisible();
   await expect(pub.getByRole("heading", { name: "Three days by the sea" })).toBeInViewport();

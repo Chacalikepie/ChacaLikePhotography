@@ -45,8 +45,10 @@ export function BookPage({ page, photos, album, paper, mode, onOpen }: Props) {
     <div className={`keep-palette relative h-full w-full overflow-hidden ${p.page}`} style={{ containerType: "size" } as CSSProperties}>
     <div
       className="h-full w-full"
-      // Base font size scales with the page; web pages never go below a readable size.
-      style={{ fontSize: mode === "web" ? "max(1.45cqw, 15px)" : "1.45cqw" }}
+      // Base font size scales with the page: 1.45% of the width of the largest 3:2 sheet that
+      // fits (so text on a wide, full-window page isn't oversized). Web pages never go below a
+      // readable size.
+      style={{ fontSize: mode === "web" ? "max(min(1.45cqw, 2.175cqh), 15px)" : "1.45cqw" }}
     >
       {(() => {
         switch (d.template) {
@@ -139,13 +141,16 @@ function Photo({ photo, fit, ctx }: { photo: PublicPhoto; fit: "cover" | "contai
   );
 }
 
-/** 12 × 8 grid of photo and text cells, kept at 3:2 even on a tall phone page. */
+/**
+ * 12 × 8 grid of photo and text cells. Fills a landscape page whatever its shape (a full-window
+ * web page may be wider than 3:2); on a tall phone page it stays a 3:2 band.
+ */
 function PageGrid({ cells, photos, ctx }: { cells: PageCell[]; photos: PhotoMap; ctx: Ctx }) {
   return (
     <div
       className="grid"
       style={{
-        width: "min(100cqw, 150cqh)",
+        width: "100cqw",
         height: "min(100cqh, 66.667cqw)",
         gridTemplateColumns: `repeat(${PAGE_GRID.cols}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${PAGE_GRID.rows}, minmax(0, 1fr))`,

@@ -19,8 +19,9 @@ type Props = {
 };
 
 /**
- * Story albums as a book. On the web each page is a 3:2 sheet filling the screen, and
- * scrolling moves exactly one page (CSS scroll snap). In print each page is one PDF page.
+ * Story albums as a book. On the web each page fills the whole window (taking the window's
+ * shape rather than 3:2), and scrolling moves exactly one page (CSS scroll snap); the site
+ * header slides away while you're in the book. In print each page is one 3:2 PDF page.
  */
 export function BookLayout({ blocks, photos, album, paper, print, embedded }: Props) {
   const takenAt = useMemo(() => Object.fromEntries(Object.values(photos).map((p) => [p.id, p.takenAt])), [photos]);
@@ -75,22 +76,42 @@ function SnappingBook({
   const [current, setCurrent] = useState(0);
   const refs = useRef<(HTMLElement | null)[]>([]);
 
-  // Page-at-a-time scrolling for the whole document while the book is on screen.
+  // Page-at-a-time scrolling for the whole document while the book is on screen, pages as
+  // wide as the window (not the page column), and the site header hidden while you're
+  // in the book. It comes back above the first page, past the last, or with the mouse at the top.
   useEffect(() => {
     const root = document.documentElement;
-    const header = document.querySelector("header");
-    const setHeader = () => root.style.setProperty("--book-header", `${header?.getBoundingClientRect().height ?? 0}px`);
-    setHeader();
-    const prev = { snap: root.style.scrollSnapType, pad: root.style.scrollPaddingTop };
+    const prevSnap = root.style.scrollSnapType;
     root.style.scrollSnapType = "y mandatory";
-    root.style.scrollPaddingTop = "var(--book-header)";
-    window.addEventListener("resize", setHeader);
-    return () => {
-      root.style.scrollSnapType = prev.snap;
-      root.style.scrollPaddingTop = prev.pad;
-      window.removeEventListener("resize", setHeader);
+    // The window's width without its scrollbar (100vw includes it and would overflow).
+    const setWidth = () => root.style.setProperty("--book-vw", `${root.clientWidth}px`);
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const first = refs.current[0];
+      const last = refs.current[pages.length - 1];
+      if (!first || !last) return;
+      const inBook = first.getBoundingClientRect().top <= 1 && last.getBoundingClientRect().bottom >= window.innerHeight - 1;
+      root.toggleAttribute("data-book-immersive", inBook);
     };
-  }, []);
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
+    const onResize = () => { setWidth(); onScroll(); };
+    const onPointer = (e: PointerEvent) => root.toggleAttribute("data-book-peek", e.pointerType === "mouse" && e.clientY < 80);
+    setWidth();
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize);
+    window.addEventListener("pointermove", onPointer, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      root.style.scrollSnapType = prevSnap;
+      root.removeAttribute("data-book-immersive");
+      root.removeAttribute("data-book-peek");
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointermove", onPointer);
+    };
+  }, [pages.length]);
 
   // Track which page is showing, for the page counter.
   useEffect(() => {
@@ -105,22 +126,18 @@ function SnappingBook({
   const go = (i: number) => refs.current[Math.max(0, Math.min(pages.length - 1, i))]?.scrollIntoView({ behavior: "smooth" });
 
   return (
-    <div className="-mx-4 sm:-mx-6">
+    <div style={{ width: "var(--book-vw, 100vw)", marginLeft: "calc(50% - var(--book-vw, 100vw) / 2)" }}>
+      {/* A snap stop at the very top of the document, so you can scroll back up to the site header. */}
+      <div aria-hidden className="pointer-events-none absolute left-0 top-0 h-px w-px snap-start" />
       {pages.map((page, i) => (
         <section
           key={page.id}
           ref={(el) => { refs.current[i] = el; }}
           data-index={i}
           aria-label={`Page ${i + 1} of ${pages.length}`}
-          className="flex snap-start items-center justify-center px-3 py-3 [scroll-snap-stop:always] sm:px-6 sm:py-6"
-          style={{ height: "calc(100svh - var(--book-header, 0px))" }}
+          className="h-svh w-full snap-start overflow-hidden [scroll-snap-stop:always]"
         >
-          <div
-            className="h-full w-full overflow-hidden rounded-sm shadow-2xl shadow-black/60 ring-1 ring-neutral-800 sm:aspect-[3/2] sm:h-auto"
-            style={{ maxWidth: "calc((100svh - var(--book-header, 0px) - 3rem) * 1.5)" }}
-          >
-            <BookPage page={page} photos={photos} album={album} paper={paper} mode="web" onOpen={onOpen} />
-          </div>
+          <BookPage page={page} photos={photos} album={album} paper={paper} mode="web" onOpen={onOpen} />
         </section>
       ))}
 

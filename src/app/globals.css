@@ -48,6 +48,12 @@
   }
 }
 
+/* Story (book) albums: the site header slides away while you're reading the book
+   (BookLayout sets these), and peeks back with the mouse at the top of the window. */
+html[data-book-immersive]:not([data-book-peek]) header[data-site-header] {
+  transform: translateY(-100%);
+}
+
 /* Story (book) split pages: photo and text side by side when the page is landscape,
    stacked when it's taller than wide (phones). Queries the page's own shape, so
    thumbnails and PDFs match the full-size page. */

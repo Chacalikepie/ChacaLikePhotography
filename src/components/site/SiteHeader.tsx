@@ -34,7 +34,8 @@ export function SiteHeader() {
 
   return (
     <header
-      className={`top-0 z-40 w-full transition-colors duration-300 ${isHome ? "fixed inset-x-0" : "sticky"} ${
+      data-site-header
+      className={`top-0 z-40 w-full transition-[background-color,transform] duration-300 ${isHome ? "fixed inset-x-0" : "sticky"} ${
         overlay ? "bg-gradient-to-b from-black/60 to-transparent" : "bg-neutral-950/90 backdrop-blur"
       }`}
       style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
