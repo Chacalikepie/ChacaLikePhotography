@@ -8,6 +8,7 @@ import {
 } from "@/lib/albums/types";
 import type { PublicPhoto } from "@/lib/photos/types";
 import { BookPage, type Paper } from "@/components/book/BookPage";
+import { PAGE_PREVIEW_STYLE } from "@/components/book/previewSize";
 import { PhotoImage } from "@/components/gallery/PhotoImage";
 import { MapBlockEditor } from "../MapBlockEditor";
 import { PageGridEditor } from "./PageGridEditor";
@@ -94,7 +95,7 @@ export function PagePanel({
       {/* Preview. Drag a photo to choose what part of it shows; the grid template's boxes are
           arranged directly on the page, with a switch to position the photos inside them. */}
       {t === "GRID" && (
-        <div className="mx-auto flex max-w-3xl items-center gap-1 text-sm" role="radiogroup" aria-label="Grid editing">
+        <div className="mx-auto flex items-center gap-1 text-sm" style={PAGE_PREVIEW_STYLE} role="radiogroup" aria-label="Grid editing">
           {([["arrange", "Arrange boxes"], ["position", "Position photos"]] as const).map(([m, label]) => (
             <button
               key={m}
@@ -117,7 +118,7 @@ export function PagePanel({
           onChange={(cells) => onChange({ cells, photoIds: cells.flatMap((c) => (c.photoId ? [c.photoId] : [])) })}
         />
       ) : (
-        <div className="mx-auto max-w-3xl space-y-1">
+        <div className="mx-auto space-y-1" style={PAGE_PREVIEW_STYLE}>
           <div className="aspect-[3/2] overflow-hidden rounded-sm shadow-2xl shadow-black/50">
             <BookPage page={page} photos={photos} album={album} paper={paper} mode="web" onFocusChange={setFocus} />
           </div>

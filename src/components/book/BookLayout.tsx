@@ -7,6 +7,7 @@ import type { PublicPhoto } from "@/lib/photos/types";
 import { useLightbox } from "@/components/gallery/useLightbox";
 import { pageHeight, type PrintBox } from "@/components/layouts/common";
 import { BookPage, type BookAlbum, type Paper } from "./BookPage";
+import { PAGE_PREVIEW_STYLE } from "./previewSize";
 
 type Props = {
   blocks: AlbumBlock[];
@@ -46,7 +47,7 @@ export function BookLayout({ blocks, photos, album, paper, print, embedded }: Pr
 
   if (embedded) {
     return (
-      <div className="mx-auto flex max-w-4xl flex-col gap-6">
+      <div className="mx-auto flex flex-col gap-6" style={PAGE_PREVIEW_STYLE}>
         {pages.map((page, i) => (
           <div key={page.id}>
             <div className="aspect-[3/2] overflow-hidden rounded shadow-xl">

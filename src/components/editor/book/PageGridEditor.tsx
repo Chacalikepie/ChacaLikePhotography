@@ -9,6 +9,7 @@ import { objectPosition, type Focus } from "@/lib/albums/focus";
 import { newId } from "@/lib/albums/blocks";
 import { PAGE_GRID, type PageCell, type PhotoMap } from "@/lib/albums/types";
 import type { Paper } from "@/components/book/BookPage";
+import { PAGE_PREVIEW_STYLE } from "@/components/book/previewSize";
 import { PhotoImage } from "@/components/gallery/PhotoImage";
 
 /**
@@ -63,7 +64,7 @@ export function PageGridEditor({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-2">
+    <div className="mx-auto w-full space-y-2" style={PAGE_PREVIEW_STYLE}>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <button onClick={addText} className="rounded border border-neutral-700 px-3 py-1 hover:border-neutral-500">+ Text box</button>
         <span className="text-neutral-500">Drag to move (text boxes by the strip along their top), drag a corner to resize. Choose photos below; use “Position photos” to choose what part of each photo shows.</span>
