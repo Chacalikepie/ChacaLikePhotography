@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { addPhotosToAlbum, createAlbum } from "@/lib/albums/actions";
 import { deletePhotos, setPhotoFlags } from "@/lib/photos/actions";
 import { addTagsToPhotos, removeTagFromPhotos } from "@/lib/tags/actions";
+import { clickSelect, preventShiftTextSelect } from "@/lib/selection";
 import { tagSlug } from "@/lib/tags/normalize";
 import type { TagCount } from "@/lib/tags/queries";
 import { TagInput } from "@/components/tags/TagInput";
@@ -15,7 +16,11 @@ import { RetryButton } from "./client";
 
 export type LibraryItem = Omit<LibraryPhoto, "takenAt"> & { takenAt: string };
 
-/** Date-grouped library grid. Click a photo to edit it, or switch to Select for bulk actions. */
+/**
+ * Date-grouped library grid. Click a photo to edit it, or switch to Select for bulk actions.
+ * Shift-click selects every photo between the last one clicked and this one (and shift-clicking
+ * outside Select mode starts selecting).
+ */
 export function LibraryGrid({
   groups, albums, tags,
 }: {
@@ -39,13 +44,19 @@ export function LibraryGrid({
     const slugs = new Set(items.filter((p) => selected.has(p.id)).flatMap((p) => p.tags.map(tagSlug)));
     return tags.filter((t) => slugs.has(t.slug));
   }, [items, selected, tags]);
-  const toggle = (id: string) =>
-    setSelected((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
+  const order = useMemo(() => items.map((p) => p.id), [items]);
+  const anchor = useRef<string | null>(null);
+  const clickPhoto = (id: string, shift: boolean) => {
+    const from = shift ? anchor.current : null;
+    setSelected((s) => clickSelect(s, order, id, from));
+    anchor.current = id;
+  };
+  /** Shift-click on a photo outside Select mode: start selecting with it. */
+  const startSelecting = (id: string) => {
+    setSelecting(true);
+    setSelected(new Set([id]));
+    anchor.current = id;
+  };
   const selectMany = (list: LibraryItem[]) =>
     setSelected((s) => {
       const all = list.every((p) => s.has(p.id));
@@ -61,7 +72,7 @@ export function LibraryGrid({
       router.refresh();
     });
 
-  const exitSelect = () => { setSelecting(false); setSelected(new Set()); setConfirmDelete(false); setTagging(false); };
+  const exitSelect = () => { setSelecting(false); setSelected(new Set()); setConfirmDelete(false); setTagging(false); anchor.current = null; };
 
   return (
     <div className="space-y-6">
@@ -72,6 +83,7 @@ export function LibraryGrid({
         ) : (
           <>
             <span className="mr-2 font-medium">{selected.size} selected</span>
+            <span className="mr-2 hidden text-xs text-neutral-500 lg:inline">Shift-click to select a range</span>
             <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isFavorite: true }), "Marked as favourites")}>★ Favourite</ToolbarButton>
             <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isFavorite: false }))}>☆ Unfavourite</ToolbarButton>
             <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isPublic: false }), "Hidden from the public site")}>Hide</ToolbarButton>
@@ -173,7 +185,11 @@ export function LibraryGrid({
               </h3>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
                 {m.photos.map((p) => (
-                  <Tile key={p.id} photo={p} selecting={selecting} selected={selected.has(p.id)} onToggle={() => toggle(p.id)} />
+                  <Tile
+                    key={p.id} photo={p} selecting={selecting} selected={selected.has(p.id)}
+                    onSelect={(shift) => clickPhoto(p.id, shift)}
+                    onShiftOpen={() => startSelecting(p.id)}
+                  />
                 ))}
               </div>
             </div>
@@ -195,7 +211,15 @@ function ToolbarButton({ children, onClick, disabled, danger }: { children: Reac
   );
 }
 
-function Tile({ photo, selecting, selected, onToggle }: { photo: LibraryItem; selecting: boolean; selected: boolean; onToggle: () => void }) {
+function Tile({
+  photo, selecting, selected, onSelect, onShiftOpen,
+}: {
+  photo: LibraryItem;
+  selecting: boolean;
+  selected: boolean;
+  onSelect: (shift: boolean) => void;
+  onShiftOpen: () => void;
+}) {
   const date = new Date(photo.takenAt).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const body = (
     <>
@@ -233,9 +257,20 @@ function Tile({ photo, selecting, selected, onToggle }: { photo: LibraryItem; se
   return (
     <div className="relative" title={[photo.originalFilename, photo.tags.length ? `Tags: ${photo.tags.join(", ")}` : ""].filter(Boolean).join("\n")}>
       {selecting ? (
-        <button onClick={onToggle} className={`${cls} w-full`}>{body}</button>
+        <button onMouseDown={preventShiftTextSelect} onClick={(e) => onSelect(e.shiftKey)} className={`${cls} w-full`}>{body}</button>
       ) : (
-        <Link href={`/admin/photos/${photo.id}`} className={cls}>{body}</Link>
+        <Link
+          href={`/admin/photos/${photo.id}`}
+          className={cls}
+          onMouseDown={preventShiftTextSelect}
+          onClick={(e) => {
+            if (!e.shiftKey) return;
+            e.preventDefault(); // shift-click would open a new window; start selecting instead
+            onShiftOpen();
+          }}
+        >
+          {body}
+        </Link>
       )}
       {photo.status === "FAILED" && (
         <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-1 rounded-t-lg bg-red-950/90 px-2 py-1 text-[11px]">

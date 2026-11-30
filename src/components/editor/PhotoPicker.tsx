@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { loadPickerPhotos } from "@/lib/albums/actions";
+import { clickSelect, preventShiftTextSelect } from "@/lib/selection";
 import { listTagsForAdmin } from "@/lib/tags/actions";
 import type { TagCount } from "@/lib/tags/queries";
 import { groupByYearMonth } from "@/lib/photos/group";
@@ -44,13 +45,14 @@ export function PhotoPicker({
   const groups = useMemo(() => groupByYearMonth(photos), [photos]);
   const available = photos.filter((p) => !alreadyInAlbum.has(p.id));
 
-  const toggle = (id: string) =>
-    setSelected((s) => {
-      const next = new Set(s);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  // Shift-click selects everything between the last photo clicked and this one.
+  const order = useMemo(() => groups.flatMap((y) => y.months.flatMap((m) => m.photos.map((p) => p.id))), [groups]);
+  const anchor = useRef<string | null>(null);
+  const toggle = (id: string, shift: boolean) => {
+    const from = shift ? anchor.current : null;
+    setSelected((s) => clickSelect(s, order, id, from, (pid) => !alreadyInAlbum.has(pid)));
+    anchor.current = id;
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-6" onClick={onClose}>
@@ -104,7 +106,8 @@ export function PhotoPicker({
                     <button
                       key={p.id}
                       disabled={inAlbum}
-                      onClick={() => toggle(p.id)}
+                      onMouseDown={preventShiftTextSelect}
+                      onClick={(e) => toggle(p.id, e.shiftKey)}
                       className={`relative aspect-square overflow-hidden rounded ${isSelected ? "ring-2 ring-white" : ""} ${inAlbum ? "opacity-30" : ""}`}
                       title={inAlbum ? "Already in this album" : undefined}
                     >
@@ -121,6 +124,7 @@ export function PhotoPicker({
         </div>
 
         <div className="flex items-center justify-end gap-3 border-t border-neutral-800 p-4">
+          <span className="mr-auto hidden text-xs text-neutral-500 sm:inline">Shift-click to select a range</span>
           <button onClick={onClose} className="px-3 py-1.5 text-sm text-neutral-400">Cancel</button>
           <button
             disabled={!selected.size}
