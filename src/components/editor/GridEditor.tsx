@@ -112,7 +112,7 @@ export function GridEditor({
             {PAGE_GUIDES.map((k) => <option key={k} value={k}>{PAGE_SIZES[k].label}, portrait</option>)}
           </select>
         </label>
-        <span className="text-neutral-500">Drag to move, drag the corner to resize.</span>
+        <span className="text-neutral-500">Drag to move (text by the strip along its top), drag the corner to resize.</span>
       </div>
 
       <div ref={ref} className="relative rounded-lg border border-neutral-800 bg-neutral-900/40 p-0">
@@ -133,12 +133,23 @@ export function GridEditor({
                 {b.type === "PHOTO" ? (
                   <PhotoImage photo={photos[b.photoId!]} sizes="400px" className="pointer-events-none h-full w-full object-cover" />
                 ) : (
-                  <textarea
-                    value={b.data.text ?? ""}
-                    onChange={(e) => updateText(b.id, e.target.value)}
-                    placeholder={b.type === "HEADING" ? "Heading" : "Write something…"}
-                    className={`h-full w-full resize-none bg-neutral-900 p-3 outline-none ${b.type === "HEADING" ? "text-2xl font-semibold" : "text-sm"}`}
-                  />
+                  // Text tile: the strip along the top is the handle for moving it.
+                  <div className="flex h-full flex-col bg-neutral-900">
+                    <div
+                      className="flex h-5 shrink-0 cursor-move items-center gap-1 bg-white/5 px-1.5 text-[10px] text-neutral-500 transition group-hover:bg-white/10"
+                      title="Drag to move"
+                      aria-label="Drag to move this text box"
+                    >
+                      <span aria-hidden>⠿</span>
+                      <span className="opacity-0 transition group-hover:opacity-100">Drag to move</span>
+                    </div>
+                    <textarea
+                      value={b.data.text ?? ""}
+                      onChange={(e) => updateText(b.id, e.target.value)}
+                      placeholder={b.type === "HEADING" ? "Heading" : "Write something…"}
+                      className={`min-h-0 w-full flex-1 resize-none bg-transparent px-3 pb-3 outline-none ${b.type === "HEADING" ? "text-2xl font-semibold" : "text-sm"}`}
+                    />
+                  </div>
                 )}
                 <button
                   onClick={() => setBlocks((all) => all.filter((x) => x.id !== b.id))}

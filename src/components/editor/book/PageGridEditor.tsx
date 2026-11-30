@@ -66,7 +66,7 @@ export function PageGridEditor({
     <div className="mx-auto max-w-3xl space-y-2">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <button onClick={addText} className="rounded border border-neutral-700 px-3 py-1 hover:border-neutral-500">+ Text box</button>
-        <span className="text-neutral-500">Drag to move, drag a corner to resize. Choose photos below; use “Position photos” to choose what part of each photo shows.</span>
+        <span className="text-neutral-500">Drag to move (text boxes by the strip along their top), drag a corner to resize. Choose photos below; use “Position photos” to choose what part of each photo shows.</span>
       </div>
       <div ref={ref} className={`keep-palette relative overflow-hidden rounded-sm shadow-2xl shadow-black/50 ${paper === "dark" ? "bg-neutral-900" : "bg-[#f6f4ef]"}`} style={{ height: height || undefined, aspectRatio: "3 / 2" }}>
         {width > 0 && (
@@ -80,7 +80,8 @@ export function PageGridEditor({
             containerPadding={[0, 0]}
             compactType={null}
             preventCollision
-            isBounded
+            // Not isBounded: that limits drags to the rows the boxes already reach, so a box
+            // couldn't move further down an emptier page. maxRows keeps boxes on the page.
             onLayoutChange={onLayoutChange}
             draggableCancel="textarea,button"
           >
@@ -92,12 +93,24 @@ export function PageGridEditor({
                     style={{ objectPosition: objectPosition(focus?.[c.photoId]), backgroundPosition: objectPosition(focus?.[c.photoId]) }}
                   />
                 ) : (
-                  <textarea
-                    value={c.text ?? ""}
-                    onChange={(e) => onChange(cells.map((x) => (x.id === c.id ? { ...x, text: e.target.value } : x)))}
-                    placeholder="Write something…"
-                    className={`h-full w-full resize-none bg-transparent p-2 text-sm outline-none ${paper === "dark" ? "text-neutral-100" : "text-neutral-900"}`}
-                  />
+                  // Text box: the strip along the top is the handle for moving it (dragging in
+                  // the text area selects text instead).
+                  <div className="flex h-full flex-col">
+                    <div
+                      className="flex h-5 shrink-0 cursor-move items-center gap-1 bg-black/5 px-1.5 text-[10px] text-neutral-500 transition group-hover:bg-black/10"
+                      title="Drag to move"
+                      aria-label="Drag to move this text box"
+                    >
+                      <span aria-hidden>⠿</span>
+                      <span className="opacity-0 transition group-hover:opacity-100">Drag to move</span>
+                    </div>
+                    <textarea
+                      value={c.text ?? ""}
+                      onChange={(e) => onChange(cells.map((x) => (x.id === c.id ? { ...x, text: e.target.value } : x)))}
+                      placeholder="Write something…"
+                      className={`min-h-0 w-full flex-1 resize-none bg-transparent px-2 pb-2 text-sm outline-none ${paper === "dark" ? "text-neutral-100" : "text-neutral-900"}`}
+                    />
+                  </div>
                 )}
                 <button
                   onClick={() => onChange(cells.filter((x) => x.id !== c.id))}
