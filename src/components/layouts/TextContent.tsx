@@ -5,7 +5,7 @@ export function TextContent({ block, className = "" }: { block: AlbumBlock; clas
   const text = block.data.text?.trim() ?? "";
   if (!text) return null;
   if (block.type === "HEADING") {
-    return <h2 className={`text-2xl font-semibold tracking-tight sm:text-3xl ${className}`}>{text}</h2>;
+    return <h2 className={`text-2xl font-serif font-medium sm:text-3xl ${className}`}>{text}</h2>;
   }
   return (
     <div className={`space-y-4 leading-relaxed text-neutral-300 print:text-neutral-800 ${className}`}>

@@ -22,7 +22,7 @@ export default async function PhotosPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Photos</h1>
+      <h1 className="text-3xl font-serif font-medium">Photos</h1>
       <PhotosBrowser
         // Remount (reset the loaded list) whenever the filters change.
         key={JSON.stringify(filters)}

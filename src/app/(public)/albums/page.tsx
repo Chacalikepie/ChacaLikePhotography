@@ -9,7 +9,7 @@ export default async function AlbumsPage() {
   const albums = await getAlbumCards({ publishedOnly: true });
   return (
     <div className="space-y-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Albums</h1>
+      <h1 className="text-3xl font-serif font-medium">Albums</h1>
       {albums.length ? (
         <AlbumMasonry albums={albums} />
       ) : (

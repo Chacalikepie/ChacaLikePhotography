@@ -28,7 +28,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-baseline gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">Timeline</h1>
+        <h1 className="text-3xl font-serif font-medium">Timeline</h1>
         {year && <span className="text-neutral-500">{year}</span>}
       </div>
 

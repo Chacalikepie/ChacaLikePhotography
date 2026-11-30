@@ -30,7 +30,7 @@ export function Gallery({ sections, rowHeight = 240, gap = 6, interactive = true
       {sections.map((section) => (
         <section key={section.key} className="mb-10 last:mb-0">
           {section.label && (
-            <h2 className="mb-3 text-lg font-medium">
+            <h2 className="mb-3 font-serif text-xl font-medium">
               {section.label}
               {section.sublabel && <span className="ml-2 text-sm font-normal text-neutral-500">{section.sublabel}</span>}
             </h2>

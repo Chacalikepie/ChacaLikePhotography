@@ -40,7 +40,7 @@ export function SiteHeader() {
       style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
     >
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-10 gap-y-3 px-4 py-5 sm:px-6 sm:py-6">
-        <Link href="/" className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+        <Link href="/" className="font-serif text-2xl font-medium text-white sm:text-3xl">
           ChacaLikesPhotography
         </Link>
         <nav className="flex flex-wrap gap-x-6 gap-y-1 text-base font-semibold" aria-label="Site">

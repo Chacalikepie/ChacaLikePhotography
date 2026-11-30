@@ -37,7 +37,7 @@ export function AlbumMasonry({ albums }: { albums: AlbumCard[] }) {
             className="keep-palette pointer-events-none absolute bottom-0 left-0 px-4 pb-4 text-white sm:px-5 sm:pb-5"
             style={{ textShadow: "0 1px 3px rgb(0 0 0 / 0.8), 0 0 14px rgb(0 0 0 / 0.55)" }}
           >
-            <h3 className="text-xl font-semibold">{a.title}</h3>
+            <h3 className="font-serif text-2xl font-medium">{a.title}</h3>
             <p className="text-sm text-white/90">
               {[a.location, formatDateRange(a.startDate, a.endDate), `${a.photoCount} photo${a.photoCount === 1 ? "" : "s"}`]
                 .filter(Boolean)

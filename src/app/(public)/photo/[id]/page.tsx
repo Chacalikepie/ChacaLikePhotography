@@ -55,7 +55,7 @@ export default async function PhotoPage({ params }: Props) {
 
       <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
         <div className="space-y-2">
-          {photo.title && <h1 className="text-2xl font-semibold">{photo.title}</h1>}
+          {photo.title && <h1 className="font-serif text-3xl font-medium">{photo.title}</h1>}
           {photo.caption && <p className="max-w-prose text-neutral-300">{photo.caption}</p>}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             {details.map((d) => (

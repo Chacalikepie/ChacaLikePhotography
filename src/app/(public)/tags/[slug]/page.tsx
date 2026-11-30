@@ -35,7 +35,7 @@ export default async function TagPage({ params }: Props) {
     <div className="space-y-8">
       <div className="space-y-2">
         <Link href="/timeline" className="text-sm text-neutral-500 hover:text-white">← Timeline</Link>
-        <h1 className="text-3xl font-semibold tracking-tight">
+        <h1 className="text-3xl font-serif font-medium">
           #{tag.name} <span className="text-lg font-normal text-neutral-500">{photos.length} photo{photos.length === 1 ? "" : "s"}</span>
         </h1>
       </div>

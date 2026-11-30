@@ -83,7 +83,7 @@ export default async function PrintAlbumPage({
 
       {options.details && ordered.length > 0 && (
         <section className="break-before-page text-[8.5pt] leading-snug">
-          <h2 className="mb-[4mm] text-[14pt] font-semibold">Photo notes</h2>
+          <h2 className="mb-[4mm] font-serif text-[14pt] font-medium">Photo notes</h2>
           <ol className="columns-2 gap-[8mm]">
             {ordered.map((p, i) => (
               <li key={p.id} className="mb-[3mm] break-inside-avoid">

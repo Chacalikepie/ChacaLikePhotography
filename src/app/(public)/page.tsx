@@ -24,7 +24,7 @@ export default async function Home() {
   if (!hero.landscape && !albums.length) {
     return (
       <div className="py-32 text-center">
-        <h1 className="text-4xl font-semibold tracking-tight">ChacaLikesPhotography</h1>
+        <h1 className="text-4xl font-serif font-medium">ChacaLikesPhotography</h1>
         <p className="mt-3 text-neutral-400">Photos coming soon.</p>
       </div>
     );
@@ -36,7 +36,7 @@ export default async function Home() {
 
       <section id="albums" className="scroll-mt-28 space-y-6">
         <div className="flex items-baseline justify-between">
-          <h2 className="text-2xl font-semibold tracking-tight">{albums.length ? "Albums" : "Recent photos"}</h2>
+          <h2 className="text-2xl font-serif font-medium">{albums.length ? "Albums" : "Recent photos"}</h2>
           <Link href="/photos" className="text-sm text-neutral-400 hover:text-white">All photos →</Link>
         </div>
         {albums.length ? <AlbumMasonry albums={albums} /> : <PhotoMasonry photos={recent} />}
