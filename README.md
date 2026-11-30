@@ -22,6 +22,7 @@ A photography portfolio. You upload photos and they're organized automatically b
   - **Story:** a book. On the web each page fills the whole window and scrolling moves one page at a time; the site header slides away while you read (scroll above the first page, or move the mouse to the top, to bring it back). In the editor and PDFs pages are 3:2 sheets. Each page has a template:
     - Cover, Story (photo + day marker, heading and text, or mirrored), One image, Picture tiles, Custom grid, Map, Text
     - "Auto-layout pages" makes a first draft: a cover, then a story page per day followed by tile pages
+    - Drag a photo on the page preview to choose which part of it fills its frame (arrow keys nudge, double-click re-centres). On custom grid pages, switch to "Position photos" first. The choice carries to the site, thumbnails and PDFs.
 - **PDF export:** A4, Letter, A3, 8×8″ / 12×12″ photobook, or 12×8″ landscape (one Story page per PDF page). Options:
   - Margins, bleed, crop marks (TrimBox/BleedBox are set in the PDF)
   - Cover page, photo notes page

@@ -42,6 +42,7 @@ export type BlockData = {
   heading?: string; // PAGE
   fit?: "cover" | "contain"; // PAGE (FULL): crop to fill, or show the whole photo
   cells?: PageCell[]; // PAGE (GRID)
+  focus?: Record<string, [number, number]>; // PAGE: crop position (object-position %) per photo id
   text?: string; // TEXT, HEADING, PAGE body
   caption?: string; // PHOTO, PHOTO_GROUP
   size?: "normal" | "wide" | "full"; // PHOTO in stories

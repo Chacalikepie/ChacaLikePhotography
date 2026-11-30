@@ -5,6 +5,7 @@ import "react-resizable/css/styles.css";
 import { useEffect, useRef, useState } from "react";
 import GridLayout, { type Layout } from "react-grid-layout";
 import { clampCell } from "@/lib/albums/book";
+import { objectPosition, type Focus } from "@/lib/albums/focus";
 import { newId } from "@/lib/albums/blocks";
 import { PAGE_GRID, type PageCell, type PhotoMap } from "@/lib/albums/types";
 import type { Paper } from "@/components/book/BookPage";
@@ -15,10 +16,11 @@ import { PhotoImage } from "@/components/gallery/PhotoImage";
  * Boxes can't overlap and stay where you put them.
  */
 export function PageGridEditor({
-  cells, photos, paper, onChange,
+  cells, photos, focus, paper, onChange,
 }: {
   cells: PageCell[];
   photos: PhotoMap;
+  focus?: Record<string, Focus>;
   paper: Paper;
   onChange: (cells: PageCell[]) => void;
 }) {
@@ -64,7 +66,7 @@ export function PageGridEditor({
     <div className="mx-auto max-w-3xl space-y-2">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <button onClick={addText} className="rounded border border-neutral-700 px-3 py-1 hover:border-neutral-500">+ Text box</button>
-        <span className="text-neutral-500">Drag to move, drag a corner to resize. Choose photos below.</span>
+        <span className="text-neutral-500">Drag to move, drag a corner to resize. Choose photos below; use “Position photos” to choose what part of each photo shows.</span>
       </div>
       <div ref={ref} className={`keep-palette relative overflow-hidden rounded-sm shadow-2xl shadow-black/50 ${paper === "dark" ? "bg-neutral-900" : "bg-[#f6f4ef]"}`} style={{ height: height || undefined, aspectRatio: "3 / 2" }}>
         {width > 0 && (
@@ -85,7 +87,10 @@ export function PageGridEditor({
             {cells.map((c) => (
               <div key={c.id} className="group relative overflow-hidden bg-neutral-700/30">
                 {c.photoId && photos[c.photoId] ? (
-                  <PhotoImage photo={photos[c.photoId]} sizes="400px" className="pointer-events-none h-full w-full object-cover" />
+                  <PhotoImage
+                    photo={photos[c.photoId]} sizes="400px" className="pointer-events-none h-full w-full object-cover"
+                    style={{ objectPosition: objectPosition(focus?.[c.photoId]), backgroundPosition: objectPosition(focus?.[c.photoId]) }}
+                  />
                 ) : (
                   <textarea
                     value={c.text ?? ""}

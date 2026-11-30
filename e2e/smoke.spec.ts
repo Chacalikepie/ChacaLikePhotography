@@ -157,6 +157,23 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await expect(page.getByPlaceholder("e.g. Day 2")).toHaveValue("Day 1");
   await page.getByPlaceholder("Heading (optional)").fill("Three days by the sea");
   await page.getByPlaceholder(/Tell the story/).fill("We arrived at dawn.\n\nThe water was cold.");
+  // Drag the page's photo all the way right and down: it shows its left or top edge (whichever
+  // way the photo overflows its frame).
+  const movable = page.locator("[aria-label^='Reposition']").first();
+  await movable.scrollIntoViewIfNeeded();
+  const box = (await movable.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 2000, box.y + box.height / 2 + 2000, { steps: 5 });
+  await page.mouse.up();
+  await expect(movable.locator("img")).toHaveCSS("object-position", /^(0% 50%|50% 0%)$/);
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe(""); // dragging didn't select text
+  // Double-click centres it again; arrow keys nudge it.
+  await movable.dblclick();
+  await expect(movable.locator("img")).toHaveCSS("object-position", "50% 50%");
+  await movable.press("ArrowLeft");
+  await movable.press("ArrowLeft");
+  await expect(movable.locator("img")).toHaveCSS("object-position", "46% 50%");
 
   // Turn page 3 into a custom grid page, then add a closing text page.
   await page.getByRole("button", { name: /^Page 3:/ }).click();
@@ -199,6 +216,8 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await expect(pub.getByText("2 / 7")).toBeVisible();
   await expect(pub.getByRole("heading", { name: "Three days by the sea" })).toBeInViewport();
   await expect(pub.getByText("The water was cold.")).toBeVisible();
+  // The photo keeps the crop position chosen in the editor.
+  await expect(pub.locator("section[aria-label='Page 2 of 7'] img").first()).toHaveCSS("object-position", "46% 50%");
   await pub.getByRole("button", { name: "Next page" }).click();
   await expect(pub.getByText("3 / 7")).toBeVisible();
   // Pages run in order, Day 1 → Day 3.

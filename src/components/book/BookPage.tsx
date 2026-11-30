@@ -1,7 +1,8 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { defaultCells } from "@/lib/albums/book";
+import { CENTER, dragFocus, nudgeFocus, objectPosition, type Focus } from "@/lib/albums/focus";
 import { PAGE_GRID, type AlbumBlock, type AlbumDetails, type PageCell, type PhotoMap } from "@/lib/albums/types";
 import { formatDateRange, formatTakenDate } from "@/lib/photos/format";
 import type { PublicPhoto } from "@/lib/photos/types";
@@ -24,6 +25,8 @@ type Props = {
   paper: Paper;
   mode: PageMode;
   onOpen?: (photoId: string) => void;
+  /** Editor: makes cropped photos draggable, to choose which part of the photo shows. */
+  onFocusChange?: (photoId: string, focus: Focus | null) => void;
 };
 
 /**
@@ -31,12 +34,12 @@ type Props = {
  * (container query units), so the page looks the same as a thumbnail, on screen and in print.
  * On tall (phone) pages the side-by-side templates stack.
  */
-export function BookPage({ page, photos, album, paper, mode, onOpen }: Props) {
+export function BookPage({ page, photos, album, paper, mode, onOpen, onFocusChange }: Props) {
   const p = PAPER[paper];
   const d = page.data;
   const pick = (ids?: string[]) => (ids ?? []).map((id) => photos[id]).filter((x): x is PublicPhoto => !!x);
   const pagePhotos = pick(d.photoIds);
-  const ctx = { mode, onOpen, muted: p.muted };
+  const ctx: Ctx = { mode, onOpen, muted: p.muted, focus: d.focus, onFocusChange };
 
   return (
     // The outer box is the size container; the inner box's cqw units then measure this page
@@ -122,15 +125,27 @@ export function BookPage({ page, photos, album, paper, mode, onOpen }: Props) {
   );
 }
 
-type Ctx ={ mode: PageMode; onOpen?: (id: string) => void; muted: string };
+type Ctx = {
+  mode: PageMode;
+  onOpen?: (id: string) => void;
+  muted: string;
+  focus?: Record<string, Focus>;
+  onFocusChange?: Props["onFocusChange"];
+};
 
 function Photo({ photo, fit, ctx }: { photo: PublicPhoto; fit: "cover" | "contain"; ctx: Ctx }) {
+  const focus = fit === "cover" ? ctx.focus?.[photo.id] : undefined;
+  if (fit === "cover" && ctx.onFocusChange) {
+    return <MovablePhoto photo={photo} focus={focus} onChange={(f) => ctx.onFocusChange!(photo.id, f)} />;
+  }
+  const pos = objectPosition(focus);
   const img = (
     <PhotoImage
       photo={photo}
       sizes={ctx.mode === "thumb" ? "240px" : ctx.mode === "print" ? "100vw" : "(max-width: 640px) 100vw, 60vw"}
       priority={ctx.mode === "print"}
       className={`h-full w-full ${fit === "cover" ? "object-cover" : "object-contain"}`}
+      style={pos ? { objectPosition: pos, backgroundPosition: pos } : undefined}
     />
   );
   if (ctx.mode !== "web" || !ctx.onOpen) return <div className="absolute inset-0">{img}</div>;
@@ -173,6 +188,64 @@ function PageGrid({ cells, photos, ctx }: { cells: PageCell[]; photos: PhotoMap;
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Editor: drag a cropped photo (or use the arrow keys) to choose which part fills its frame;
+ * double-click to centre it again. Saves when you let go.
+ */
+function MovablePhoto({ photo, focus, onChange }: { photo: PublicPhoto; focus?: Focus; onChange: (f: Focus | null) => void }) {
+  const [live, setLive] = useState<Focus | null>(null);
+  const drag = useRef<{ x: number; y: number; start: Focus; frame: { width: number; height: number } } | null>(null);
+  const current = live ?? focus ?? CENTER;
+  const pos = objectPosition(current)!;
+  // The photo's real shape (the largest variant has it exactly).
+  const shape = photo.sources.at(-1) ?? photo;
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={`Reposition ${photo.alt}: drag, or use the arrow keys. Double-click to centre.`}
+      title="Drag to choose what part of the photo shows · double-click to centre"
+      className="group/move absolute inset-0 cursor-grab touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400 active:cursor-grabbing"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault(); // no text selection while dragging (focus is set by hand below)
+        e.currentTarget.focus();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const r = e.currentTarget.getBoundingClientRect();
+        drag.current = { x: e.clientX, y: e.clientY, start: current, frame: { width: r.width, height: r.height } };
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (d) setLive(dragFocus(d.start, e.clientX - d.x, e.clientY - d.y, d.frame, shape));
+      }}
+      onPointerUp={() => {
+        if (drag.current && live) onChange(live);
+        drag.current = null;
+        setLive(null);
+      }}
+      onPointerCancel={() => { drag.current = null; setLive(null); }}
+      onDoubleClick={() => onChange(null)}
+      onKeyDown={(e) => {
+        const next = nudgeFocus(current, e.key, e.shiftKey ? 10 : 2);
+        if (!next) return;
+        e.preventDefault();
+        onChange(next);
+      }}
+    >
+      <PhotoImage
+        photo={photo}
+        sizes="(max-width: 640px) 100vw, 60vw"
+        className="pointer-events-none h-full w-full object-cover"
+        style={{ objectPosition: pos, backgroundPosition: pos }}
+      />
+      <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] text-white opacity-0 transition group-hover/move:opacity-100">
+        ✥ Drag to reposition
+      </span>
     </div>
   );
 }

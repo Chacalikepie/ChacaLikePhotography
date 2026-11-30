@@ -20,6 +20,7 @@ export const blockDataSchema = z
     heading: z.string().max(500).optional(),
     fit: z.enum(["cover", "contain"]).optional(),
     cells: z.array(cellSchema).max(24).optional(),
+    focus: z.record(z.string().max(64), z.tuple([z.number().min(0).max(100), z.number().min(0).max(100)])).optional(),
     text: z.string().max(20_000).optional(),
     caption: z.string().max(2_000).optional(),
     size: z.enum(["normal", "wide", "full"]).optional(),

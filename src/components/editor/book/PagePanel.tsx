@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { changeTemplate, pagePhotoIds, syncCells } from "@/lib/albums/book";
+import type { Focus } from "@/lib/albums/focus";
 import {
   PAGE_TEMPLATES, PAGE_TEMPLATE_INFO, type AlbumBlock, type AlbumState, type BlockData, type PhotoMap,
 } from "@/lib/albums/types";
@@ -35,12 +36,26 @@ export function PagePanel({
   const info = PAGE_TEMPLATE_INFO[t];
   const [picking, setPicking] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Grid pages: arrange the boxes, or drag photos within their boxes.
+  const [gridMode, setGridMode] = useState<"arrange" | "position">("arrange");
   const chosen = pagePhotoIds(page).slice(0, Math.max(info.maxPhotos, 0));
   const input = "w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2";
 
   function setPhotos(ids: string[]) {
-    onChange(t === "GRID" ? { photoIds: ids, cells: syncCells(page.data.cells, ids) } : { photoIds: ids });
+    // Forget crop positions of photos that left the page.
+    const focus = page.data.focus && Object.fromEntries(Object.entries(page.data.focus).filter(([id]) => ids.includes(id)));
+    const keep = focus && Object.keys(focus).length ? focus : undefined;
+    onChange(t === "GRID" ? { photoIds: ids, cells: syncCells(page.data.cells, ids), focus: keep } : { photoIds: ids, focus: keep });
   }
+
+  /** Where a photo sits in its frame on this page (null: back to centred). */
+  function setFocus(photoId: string, f: Focus | null) {
+    const next = { ...page.data.focus };
+    if (f) next[photoId] = f;
+    else delete next[photoId];
+    onChange({ focus: Object.keys(next).length ? next : undefined });
+  }
+  const hasMovable = chosen.length > 0 && !(t === "FULL" && page.data.fit === "contain");
 
   return (
     <div className="space-y-5">
@@ -76,17 +91,41 @@ export function PagePanel({
         ))}
       </div>
 
-      {/* Preview (the grid template is edited directly on the page) */}
-      {t === "GRID" ? (
+      {/* Preview. Drag a photo to choose what part of it shows; the grid template's boxes are
+          arranged directly on the page, with a switch to position the photos inside them. */}
+      {t === "GRID" && (
+        <div className="mx-auto flex max-w-3xl items-center gap-1 text-sm" role="radiogroup" aria-label="Grid editing">
+          {([["arrange", "Arrange boxes"], ["position", "Position photos"]] as const).map(([m, label]) => (
+            <button
+              key={m}
+              role="radio"
+              aria-checked={gridMode === m}
+              onClick={() => setGridMode(m)}
+              className={`rounded px-2 py-1 ${gridMode === m ? "bg-white text-black" : "border border-neutral-700 hover:border-neutral-500"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {t === "GRID" && gridMode === "arrange" ? (
         <PageGridEditor
           cells={page.data.cells ?? []}
           photos={photos}
+          focus={page.data.focus}
           paper={paper}
           onChange={(cells) => onChange({ cells, photoIds: cells.flatMap((c) => (c.photoId ? [c.photoId] : [])) })}
         />
       ) : (
-        <div className="mx-auto aspect-[3/2] max-w-3xl overflow-hidden rounded-sm shadow-2xl shadow-black/50">
-          <BookPage page={page} photos={photos} album={album} paper={paper} mode="web" />
+        <div className="mx-auto max-w-3xl space-y-1">
+          <div className="aspect-[3/2] overflow-hidden rounded-sm shadow-2xl shadow-black/50">
+            <BookPage page={page} photos={photos} album={album} paper={paper} mode="web" onFocusChange={setFocus} />
+          </div>
+          {hasMovable && (
+            <p className="text-xs text-neutral-500">
+              Drag a photo to choose what part of it shows in its frame (arrow keys nudge it). Double-click to centre it again.
+            </p>
+          )}
         </div>
       )}
 
