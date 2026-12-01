@@ -47,6 +47,8 @@ export function adminPasswordHash(value = process.env.ADMIN_PASSWORD_HASH): stri
 
 /** Guard for API route handlers and server actions. */
 export async function requireAdmin() {
+  // The public-only deployment has no admin at all (no login, no AUTH_SECRET).
+  if (process.env.PUBLIC_ONLY === "true") throw new UnauthorizedError();
   const session = await auth();
   if (!session?.user) throw new UnauthorizedError();
   return session;

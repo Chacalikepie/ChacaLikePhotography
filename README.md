@@ -54,29 +54,46 @@ Tests:
 
 Supported uploads: JPEG, PNG, WebP, TIFF, AVIF. HEIC isn't supported, so export iPhone photos as JPEG.
 
-## Deploying (Fly.io + Neon + Cloudflare R2)
+## Going live (free): Vercel + Neon + Cloudflare R2, admin on your computer
 
-The app container holds no data, so you can stop or delete it between uses and only pay while it runs.
+The public site runs on Vercel's free Hobby plan. The admin (uploading, resizing, albums, PDF export) runs on your computer, writing to the same live database and photo storage, so changes appear on the site straight away. Nothing in the cloud resizes photos or runs a browser, which keeps every service within its free tier.
 
-1. **Database:** create a free [Neon](https://neon.tech) project and copy its connection string.
-2. **Storage:** create a Cloudflare R2 bucket.
-   - Connect a custom domain (or enable the public r2.dev URL). Only the `variants/` files need to be public; originals and PDFs are fetched through signed links.
-   - Create an R2 API token with read/write access to the bucket.
-   - Add a **CORS policy** so the browser can upload directly:
-     ```json
-     [{ "AllowedOrigins": ["https://your-domain.com"], "AllowedMethods": ["PUT", "GET"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 3600 }]
-     ```
-3. **Fly.io:** install `flyctl`, then:
+| Part | Where |
+|---|---|
+| Public site | Vercel Hobby (`<project>.vercel.app`), started with `PUBLIC_ONLY=true`: no admin, login, uploads or PDF pages exist there |
+| Database | Neon free plan |
+| Resized photos (`variants/`, about 1–1.5 MB per photo) | Cloudflare R2, publicly readable |
+| Originals and PDF exports | Your local MinIO (Docker), never uploaded |
+| Admin | `npm run admin` → http://localhost:3001, using `.env.live` |
+
+### One-time setup
+1. **Neon:** create a project. Copy two connection strings: the **direct** one (for `.env.live`) and the **pooled** one (host contains `-pooler`, for Vercel).
+2. **Cloudflare R2:** create a bucket, then:
+   - Under Settings, enable the **Public Development URL** (`https://pub-….r2.dev`). That's `S3_PUBLIC_URL`.
+   - Under R2 → Manage API tokens, create a token with **Object Read & Write** on the bucket. That gives the access key ID and secret, and the endpoint `https://<account-id>.r2.cloudflarestorage.com`.
+   - No CORS policy is needed: browsers upload originals to your local MinIO, and only the admin server writes to R2.
+3. **`.env.live`:** copy `.env.live.example` and fill in the Neon direct URL and the R2 values. Keep the `S3_*` lines identical to `.env`, because originals stay in your local MinIO.
+4. **Create the tables and copy your library:**
    ```bash
-   fly apps create <your-app-name>        # and set `app` in fly.toml to match
-   fly secrets set DATABASE_URL='postgres://…neon…' \
-     S3_ENDPOINT='https://<account-id>.r2.cloudflarestorage.com' S3_REGION=auto \
-     S3_BUCKET=photos S3_ACCESS_KEY_ID=… S3_SECRET_ACCESS_KEY=… S3_FORCE_PATH_STYLE=true \
-     S3_PUBLIC_URL='https://photos.your-domain.com' \
-     AUTH_SECRET=… ADMIN_EMAIL=… ADMIN_PASSWORD_HASH=… SITE_URL='https://your-domain.com'
-   fly deploy                             # runs database migrations, then starts the app
+   docker compose up -d       # local MinIO (originals) must be running
+   npm run admin:migrate      # creates the tables in Neon
+   npm run live:copy          # copies database rows to Neon and resized photos to R2
    ```
+   `live:copy` can be re-run. Files already in R2 are skipped, and the database copy won't run twice.
+5. **Vercel:** import the GitHub repo (framework: Next.js) and set these environment variables:
+   ```
+   PUBLIC_ONLY=true
+   DATABASE_URL=<Neon pooled URL>&pgbouncer=true&connection_limit=1
+   S3_PUBLIC_URL=https://pub-….r2.dev
+   SITE_URL=https://<project>.vercel.app
+   ```
+   No storage keys, `AUTH_SECRET` or admin password go to Vercel. Every push to `main` redeploys automatically.
 
-**Pausing:** the app sleeps on its own when idle and wakes on the next visit. To turn it fully off, run `fly scale count 0`; run `fly scale count 1` to bring it back. Your photos (R2) and data (Neon) stay put.
+### Day to day
+- **Edit the live site:** `docker compose up -d`, then `npm run admin`, then sign in at http://localhost:3001/admin.
+- **Experiment safely:** `npm run dev` (port 3000) still uses `.env` and your local Docker database, so nothing there touches the live site. Run the e2e tests here only, never against the live admin.
+- **Database changes:** after pulling a version with new migrations, run `npm run admin:migrate` before the next Vercel deploy goes out.
+- **Back up your originals:** with this setup they exist only on your computer, in the MinIO Docker volume and your own photo folders.
 
-**Background work while sleeping:** photo processing and PDF exports run inside the app. The library and export dialog keep the app awake while they're open, and anything unfinished resumes when the app next starts.
+### Other hosting
+The Dockerfile and `fly.toml` still run the all-in-one app (admin included) on a server such as Fly.io. Set the `S3_*` variables to R2 and leave `PUBLIC_S3_*` unset to keep everything in one bucket.

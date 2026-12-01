@@ -13,7 +13,10 @@
     "test": "vitest run",
     "postinstall": "prisma generate",
     "e2e": "playwright test",
-    "e2e:clean": "tsx e2e/cleanup.ts"
+    "e2e:clean": "tsx e2e/cleanup.ts",
+    "admin": "node --env-file=.env.live node_modules/next/dist/bin/next dev -p 3001",
+    "admin:migrate": "node --env-file=.env.live node_modules/prisma/build/index.js migrate deploy",
+    "live:copy": "node --env-file=.env.live node_modules/tsx/dist/cli.mjs scripts/copy-to-live.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.700.0",

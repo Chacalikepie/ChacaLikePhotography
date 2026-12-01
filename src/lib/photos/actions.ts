@@ -79,8 +79,9 @@ export async function deletePhotos(photoIds: string[]) {
   ]);
 
   // Storage cleanup after the DB commit; a failure here only leaves orphaned files.
-  await deleteObjects(rows.flatMap((r) => [r.originalKey, ...r.variants.map((v) => v.key)])).catch((err) =>
-    console.error("[photos] could not delete some files from storage", err),
-  );
+  await Promise.all([
+    deleteObjects(rows.map((r) => r.originalKey), "private"),
+    deleteObjects(rows.flatMap((r) => r.variants.map((v) => v.key)), "public"),
+  ]).catch((err) => console.error("[photos] could not delete some files from storage", err));
   revalidatePhotos();
 }

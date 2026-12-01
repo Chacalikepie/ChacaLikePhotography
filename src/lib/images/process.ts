@@ -20,7 +20,7 @@ export async function processPhoto(photoId: string): Promise<void> {
 
     await Promise.all(
       images.variants.map((v) =>
-        putObject(variantKey(photoId, v.size, v.format), v.buffer, `image/${v.format}`),
+        putObject(variantKey(photoId, v.size, v.format), v.buffer, `image/${v.format}`, "public"),
       ),
     );
 
