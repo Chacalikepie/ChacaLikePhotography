@@ -264,6 +264,19 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await pub.getByRole("button", { name: "★ Favourites" }).click();
   await expect(pub.getByText("No photos match these filters.")).toBeVisible(); // none of ours are favourites
 
+  // Favourite a beach photo in the admin: it shows up in the home page's Favorites section.
+  await page.goto(`/admin/library?tag=${BEACH_TAG}`);
+  const favHref = await page.locator("a[href^='/admin/photos/']").first().getAttribute("href");
+  const favId = favHref!.split("/").pop()!;
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.locator("button.aspect-square").first().click();
+  await page.getByRole("button", { name: "★ Favourite" }).click();
+  await expect(page.getByText("Marked as favourites")).toBeVisible();
+  await pub.goto("/");
+  const favorites = pub.locator("section#favorites");
+  await expect(favorites.getByRole("heading", { name: "Favorites" })).toBeVisible();
+  await expect(favorites.locator(`a[href='/photo/${favId}']`)).toBeVisible();
+
   // A tag that's only on hidden photos disappears from the public site.
   expect((await pub.goto(`/tags/${HARBOUR_TAG}`))?.status()).toBe(200);
   await page.goto(`/admin/library?tag=${HARBOUR_TAG}`);

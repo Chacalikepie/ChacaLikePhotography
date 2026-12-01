@@ -12,7 +12,11 @@ import { HeroPhoto } from "@/components/site/HeroPhoto";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [hero, albums] = await Promise.all([getHeroPhotos(), getAlbumCards({ publishedOnly: true })]);
+  const [hero, albums, favorites] = await Promise.all([
+    getHeroPhotos(),
+    getAlbumCards({ publishedOnly: true }),
+    getPublicPhotos({ favouritesOnly: true }),
+  ]);
   // No albums yet: show recent photos below the hero instead.
   const recent = albums.length ? [] : await getPublicPhotos({ take: 30 });
   // Tags for the hero photos' details view (they're public photos, so their tags are too).
@@ -21,7 +25,7 @@ export default async function Home() {
     await Promise.all(heroIds.map(async (id) => [id, (await getPhotoTags(id)).map((t) => t.name)] as const)),
   );
 
-  if (!hero.landscape && !albums.length) {
+  if (!hero.landscape && !albums.length && !favorites.length) {
     return (
       <div className="py-32 text-center">
         <h1 className="text-4xl font-serif font-medium">ChacaLikesPhotography</h1>
@@ -41,6 +45,14 @@ export default async function Home() {
         </div>
         {albums.length ? <AlbumMasonry albums={albums} /> : <PhotoMasonry photos={recent} />}
       </section>
+
+      {/* Every photo marked as a favourite (★ in the admin library), newest first. */}
+      {favorites.length > 0 && (
+        <section id="favorites" className="scroll-mt-28 space-y-6">
+          <h2 className="text-2xl font-serif font-medium">Favorites</h2>
+          <PhotoMasonry photos={favorites} />
+        </section>
+      )}
     </div>
   );
 }
