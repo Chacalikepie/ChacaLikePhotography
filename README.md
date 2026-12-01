@@ -12,7 +12,7 @@ A photography portfolio. You upload photos and they're organized automatically b
 - **Library:** grouped by year and month. Select photos to favourite, hide, tag, add to an album or delete them. Shift-click selects a range, here and in the album photo picker.
 - **Tags:** tag photos on their page or many at once from the library. Filter the library and the album photo picker by tag, and rename, merge or delete tags under Admin → Tags. Visitors get a page per tag (`/tags/street`) and tag filters on the timeline, but only for tags on public photos.
 - **Public site:**
-  - Home: a random photo fills the screen (portrait on phones, landscape elsewhere), with your albums in masonry below, then a Favorites section showing every photo you starred in the library (hidden until you have some).
+  - Home: a random photo fills the screen (portrait on phones, landscape elsewhere), then a Favorites section in justified rows (every photo you starred in the library; hidden until you have some), then your albums in masonry. Scrolling snaps from the photo to each section.
   - Photos: every public photo in masonry (or rows), filterable by tag, year and favourites, with newest/oldest order. More load as you scroll, and filters live in the URL so views can be shared.
   - Albums, timeline, tag pages, photo pages, lightbox.
 - **Light and dark mode:** a toggle in the site and admin headers. It follows the device setting until you pick one, and remembers your choice. Story book pages keep their own paper colour, and PDFs are unaffected.

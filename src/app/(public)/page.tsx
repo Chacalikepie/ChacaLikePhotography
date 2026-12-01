@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AlbumMasonry } from "@/components/gallery/AlbumMasonry";
+import { Gallery } from "@/components/gallery/Gallery";
 import { PhotoMasonry } from "@/components/gallery/PhotoMasonry";
 import { getAlbumCards } from "@/lib/albums/queries";
 import { formatTakenDate } from "@/lib/photos/format";
@@ -7,6 +8,7 @@ import { getHeroPhotos, getPublicPhotos } from "@/lib/photos/public";
 import type { PublicPhoto } from "@/lib/photos/types";
 import { getPhotoTags } from "@/lib/tags/queries";
 import { HeroPhoto } from "@/components/site/HeroPhoto";
+import { PageSnap } from "@/components/site/PageSnap";
 
 // A new random photo on every visit.
 export const dynamic = "force-dynamic";
@@ -36,23 +38,27 @@ export default async function Home() {
 
   return (
     <div className="space-y-16">
-      {hero.landscape && hero.portrait && <Hero landscape={hero.landscape} portrait={hero.portrait} tags={heroTags} />}
+      {/* Scrolling snaps from the photo to each section below. */}
+      <PageSnap />
+      {hero.landscape && hero.portrait && (
+        <Hero landscape={hero.landscape} portrait={hero.portrait} tags={heroTags} next={favorites.length ? "#favorites" : "#albums"} />
+      )}
 
-      <section id="albums" className="scroll-mt-28 space-y-6">
+      {/* Every photo marked as a favourite (★ in the admin library), newest first, in justified rows. */}
+      {favorites.length > 0 && (
+        <section id="favorites" className="snap-start scroll-mt-28 space-y-6">
+          <h2 className="text-2xl font-serif font-medium">Favorites</h2>
+          <Gallery sections={[{ key: "favorites", photos: favorites }]} rowHeight={260} gap={6} />
+        </section>
+      )}
+
+      <section id="albums" className="snap-start scroll-mt-28 space-y-6">
         <div className="flex items-baseline justify-between">
           <h2 className="text-2xl font-serif font-medium">{albums.length ? "Albums" : "Recent photos"}</h2>
           <Link href="/photos" className="text-sm text-neutral-400 hover:text-white">All photos →</Link>
         </div>
         {albums.length ? <AlbumMasonry albums={albums} /> : <PhotoMasonry photos={recent} />}
       </section>
-
-      {/* Every photo marked as a favourite (★ in the admin library), newest first. */}
-      {favorites.length > 0 && (
-        <section id="favorites" className="scroll-mt-28 space-y-6">
-          <h2 className="text-2xl font-serif font-medium">Favorites</h2>
-          <PhotoMasonry photos={favorites} />
-        </section>
-      )}
     </div>
   );
 }
@@ -61,12 +67,20 @@ export default async function Home() {
  * Full-screen random photo behind the (transparent) header; click it for the whole photo
  * with its details (see HeroPhoto).
  */
-function Hero({ landscape, portrait, tags }: { landscape: PublicPhoto; portrait: PublicPhoto; tags: Record<string, string[]> }) {
+function Hero({
+  landscape, portrait, tags, next,
+}: {
+  landscape: PublicPhoto;
+  portrait: PublicPhoto;
+  tags: Record<string, string[]>;
+  /** The section the ↓ arrow scrolls to. */
+  next: string;
+}) {
   const credit = (p: PublicPhoto) => p.title ?? formatTakenDate(p.takenAt);
   const same = landscape.id === portrait.id;
   return (
     // Break out of the page's max-width and top padding to fill the whole viewport.
-    <section className="relative left-1/2 -mt-8 h-[100svh] w-screen -translate-x-1/2 overflow-hidden bg-neutral-900">
+    <section className="relative left-1/2 -mt-8 h-[100svh] w-screen -translate-x-1/2 snap-start overflow-hidden bg-neutral-900">
       <HeroPhoto landscape={landscape} portrait={portrait} tags={tags} />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-neutral-950/80 to-transparent" />
       {[
@@ -82,8 +96,8 @@ function Hero({ landscape, portrait, tags }: { landscape: PublicPhoto; portrait:
         </Link>
       ))}
       <a
-        href="#albums"
-        aria-label="Scroll to albums"
+        href={next}
+        aria-label={next === "#favorites" ? "Scroll to favorites" : "Scroll to albums"}
         className="absolute bottom-5 left-1/2 -translate-x-1/2 animate-bounce rounded-full p-2 text-2xl text-white/80 hover:text-white"
       >
         ↓

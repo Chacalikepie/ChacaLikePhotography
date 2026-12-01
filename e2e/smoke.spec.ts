@@ -276,6 +276,12 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   const favorites = pub.locator("section#favorites");
   await expect(favorites.getByRole("heading", { name: "Favorites" })).toBeVisible();
   await expect(favorites.locator(`a[href='/photo/${favId}']`)).toBeVisible();
+  // Favorites come before the albums, and the page snaps section to section.
+  const favTop = (await favorites.boundingBox())!.y;
+  const albumsTop = (await pub.locator("section#albums").boundingBox())!.y;
+  expect(favTop).toBeLessThan(albumsTop);
+  await expect(pub.getByRole("link", { name: "Scroll to favorites" })).toHaveAttribute("href", "#favorites");
+  expect(await pub.evaluate(() => document.documentElement.style.scrollSnapType)).toBe("y mandatory");
 
   // A tag that's only on hidden photos disappears from the public site.
   expect((await pub.goto(`/tags/${HARBOUR_TAG}`))?.status()).toBe(200);
