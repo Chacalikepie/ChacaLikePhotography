@@ -90,10 +90,17 @@ The public site runs on Vercel's free Hobby plan. The admin (uploading, resizing
    No storage keys, `AUTH_SECRET` or admin password go to Vercel. Every push to `main` redeploys automatically.
 
 ### Day to day
-- **Edit the live site:** `docker compose up -d`, then `npm run admin`, then sign in at http://localhost:3001/admin.
+Live site: https://chacalikesphotography.vercel.app
+
+- **Edit the live site:** `docker compose up -d`, then `npm run admin`, then sign in at http://localhost:3001/admin. Uploads, edits, favourites and publishing show on the site immediately.
+- **Deploy code changes:** push to `main` on GitHub. Vercel rebuilds and redeploys on its own.
 - **Experiment safely:** `npm run dev` (port 3000) still uses `.env` and your local Docker database, so nothing there touches the live site. Run the e2e tests here only, never against the live admin.
 - **Database changes:** after pulling a version with new migrations, run `npm run admin:migrate` before the next Vercel deploy goes out.
 - **Back up your originals:** with this setup they exist only on your computer, in the MinIO Docker volume and your own photo folders.
+- **Changing keys or passwords:**
+  - R2 token: update `PUBLIC_S3_*` in `.env.live` only (Vercel doesn't use it).
+  - Neon password: update `DATABASE_URL` in `.env.live` (direct address) **and** in Vercel (pooled `-pooler` address, keeping `&pgbouncer=true&connection_limit=1`), then redeploy on Vercel.
+  - Restart `npm run admin` after editing `.env.live` (`notepad .env.live` opens it).
 
 ### Other hosting
 The Dockerfile and `fly.toml` still run the all-in-one app (admin included) on a server such as Fly.io. Set the `S3_*` variables to R2 and leave `PUBLIC_S3_*` unset to keep everything in one bucket.
