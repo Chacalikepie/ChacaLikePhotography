@@ -40,11 +40,12 @@ export function SiteHeader() {
       }`}
       style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
     >
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-10 gap-y-3 px-4 py-5 sm:px-6 sm:py-6">
-        <Link href="/" className="font-serif text-2xl font-medium text-white sm:text-3xl">
+      {/* Phones: name and theme toggle on one row, tabs below. Wider: all on one row. */}
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-10 gap-y-2 px-4 py-3 sm:gap-y-3 sm:px-6 sm:py-6">
+        <Link href="/" className="font-serif text-xl font-medium text-white sm:text-3xl">
           ChacaLikesPhotography
         </Link>
-        <nav className="flex flex-wrap gap-x-6 gap-y-1 text-base font-semibold" aria-label="Site">
+        <nav className="order-last flex w-full flex-wrap gap-x-5 gap-y-1 text-[15px] font-semibold sm:order-none sm:w-auto sm:gap-x-6 sm:text-base" aria-label="Site">
           {nav.map((n) => (
             <Link
               key={n.href}

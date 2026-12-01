@@ -18,7 +18,8 @@ type Props = {
 };
 
 /**
- * Justified rows (photos keep their aspect ratio and each row fills the width),
+ * Justified rows (photos keep their aspect ratio and each row fills the width). Rows are
+ * at most 140px tall on phones, so several photos share a row there too.
  * with one lightbox that spans every section, so arrow keys walk the whole page.
  */
 export function Gallery({ sections, rowHeight = 240, gap = 6, interactive = true, captions }: Props) {
@@ -35,16 +36,19 @@ export function Gallery({ sections, rowHeight = 240, gap = 6, interactive = true
               {section.sublabel && <span className="ml-2 text-sm font-normal text-neutral-500">{section.sublabel}</span>}
             </h2>
           )}
-          <div className="flex flex-wrap" style={{ gap }}>
+          <div
+            className="flex flex-wrap [--row-h:min(var(--row-h-wide),140px)] sm:[--row-h:var(--row-h-wide)]"
+            style={{ gap: `min(${gap}px, 1vw)`, ["--row-h-wide" as string]: `${rowHeight}px` }}
+          >
             {section.photos.map((p) => {
               const ratio = p.width / p.height;
-              const style = { flexGrow: ratio, flexBasis: ratio * rowHeight, maxHeight: rowHeight * 1.6 };
+              const style = { flexGrow: ratio, flexBasis: `calc(${ratio} * var(--row-h))`, maxHeight: "calc(1.6 * var(--row-h))" };
               const inner = (
                 <>
                   <div style={{ paddingBottom: `${100 / ratio}%` }} />
                   <PhotoImage
                     photo={p}
-                    sizes={interactive ? `(max-width: 640px) 100vw, ${Math.round(ratio * rowHeight * 1.4)}px` : "50vw"}
+                    sizes={interactive ? `(max-width: 640px) ${Math.round(ratio * 140 * 1.6)}px, ${Math.round(ratio * rowHeight * 1.4)}px` : "50vw"}
                     priority={!interactive}
                     className="absolute inset-0 h-full w-full object-cover transition duration-300 hover:scale-[1.02]"
                   />

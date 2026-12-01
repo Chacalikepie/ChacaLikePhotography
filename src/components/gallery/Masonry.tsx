@@ -10,6 +10,8 @@ type Props<T> = {
   /** Extra height below the image (e.g. a title), in px, for balancing. */
   extraHeight?: number;
   minColumnWidth?: number;
+  /** Columns to keep even when they'd be narrower than minColumnWidth (2 keeps phones from a single column). */
+  minColumns?: number;
   maxColumns?: number;
   gap?: number;
   render: (item: T) => ReactNode;
@@ -19,9 +21,11 @@ type Props<T> = {
  * Masonry columns. Each item goes into the currently shortest column, using the known
  * aspect ratio, so the result is balanced and appending items (infinite scroll) never
  * moves the ones already placed. Before the width is known (server render) it falls
- * back to CSS columns.
+ * back to CSS columns. On phone-sized widths the gap shrinks to at most 4px.
  */
-export function Masonry<T>({ items, getKey, getRatio, extraHeight = 0, minColumnWidth = 300, maxColumns = 5, gap = 8, render }: Props<T>) {
+export function Masonry<T>({
+  items, getKey, getRatio, extraHeight = 0, minColumnWidth = 300, minColumns = 1, maxColumns = 5, gap: wideGap = 8, render,
+}: Props<T>) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
 
@@ -33,7 +37,9 @@ export function Masonry<T>({ items, getKey, getRatio, extraHeight = 0, minColumn
     return () => ro.disconnect();
   }, []);
 
-  const columnCount = width ? Math.max(1, Math.min(maxColumns, Math.floor((width + gap) / (minColumnWidth + gap)))) : 0;
+  const gap = width && width < 640 ? Math.min(wideGap, 4) : wideGap;
+  const fit = Math.floor((width + gap) / (minColumnWidth + gap));
+  const columnCount = width ? Math.max(1, Math.min(maxColumns, Math.max(fit, minColumns))) : 0;
 
   const columns = useMemo(() => {
     if (!columnCount) return null;

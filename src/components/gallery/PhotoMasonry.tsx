@@ -27,11 +27,12 @@ export function PhotoMasonry({
         getRatio={ratio}
         gap={gap}
         minColumnWidth={minColumnWidth}
+        minColumns={2}
         render={(p) => (
           <Link href={`/photo/${p.id}`} onClick={lightbox.onLinkClick(p.id)} className="group block overflow-hidden bg-neutral-900">
             <PhotoImage
               photo={p}
-              sizes={`(max-width: 640px) 100vw, ${Math.round(minColumnWidth * 1.6)}px`}
+              sizes={`(max-width: 640px) 50vw, ${Math.round(minColumnWidth * 1.6)}px`}
               className="block h-auto w-full transition duration-500 group-hover:scale-[1.02]"
             />
           </Link>

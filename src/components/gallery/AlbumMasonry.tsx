@@ -17,6 +17,7 @@ export function AlbumMasonry({ albums }: { albums: AlbumCard[] }) {
       getKey={key}
       getRatio={ratio}
       minColumnWidth={320}
+      minColumns={2}
       maxColumns={3}
       gap={20}
       render={(a) => (
@@ -24,7 +25,7 @@ export function AlbumMasonry({ albums }: { albums: AlbumCard[] }) {
           {a.cover ? (
             <PhotoImage
               photo={a.cover}
-              sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw"
+              sizes="(max-width: 1100px) 50vw, 33vw"
               className="block h-auto w-full transition duration-700 group-hover:scale-[1.03]"
             />
           ) : (
@@ -34,11 +35,11 @@ export function AlbumMasonry({ albums }: { albums: AlbumCard[] }) {
               with a shadow behind the letters keeps it readable on any photo, in either theme
               (keep-palette stops light mode turning the text dark). */}
           <div
-            className="keep-palette pointer-events-none absolute bottom-0 left-0 px-4 pb-4 text-white sm:px-5 sm:pb-5"
+            className="keep-palette pointer-events-none absolute bottom-0 left-0 px-2.5 pb-2.5 text-white sm:px-5 sm:pb-5"
             style={{ textShadow: "0 1px 3px rgb(0 0 0 / 0.8), 0 0 14px rgb(0 0 0 / 0.55)" }}
           >
-            <h3 className="font-serif text-2xl font-medium">{a.title}</h3>
-            <p className="text-sm text-white/90">
+            <h3 className="font-serif text-base font-medium leading-tight sm:text-2xl">{a.title}</h3>
+            <p className="text-[11px] text-white/90 sm:text-sm">
               {[a.location, formatDateRange(a.startDate, a.endDate), `${a.photoCount} photo${a.photoCount === 1 ? "" : "s"}`]
                 .filter(Boolean)
                 .join(" · ")}
