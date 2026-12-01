@@ -21,7 +21,8 @@ type Props<T> = {
  * Masonry columns. Each item goes into the currently shortest column, using the known
  * aspect ratio, so the result is balanced and appending items (infinite scroll) never
  * moves the ones already placed. Before the width is known (server render) it falls
- * back to CSS columns. On phone-sized widths the gap shrinks to at most 4px.
+ * back to CSS columns. On phone-sized widths the gap is 8px, so each item reads as its own
+ * card (Pinterest-style).
  */
 export function Masonry<T>({
   items, getKey, getRatio, extraHeight = 0, minColumnWidth = 300, minColumns = 1, maxColumns = 5, gap: wideGap = 8, render,
@@ -37,7 +38,7 @@ export function Masonry<T>({
     return () => ro.disconnect();
   }, []);
 
-  const gap = width && width < 640 ? Math.min(wideGap, 4) : wideGap;
+  const gap = width && width < 640 ? 8 : wideGap;
   const fit = Math.floor((width + gap) / (minColumnWidth + gap));
   const columnCount = width ? Math.max(1, Math.min(maxColumns, Math.max(fit, minColumns))) : 0;
 

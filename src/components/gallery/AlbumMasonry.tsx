@@ -21,7 +21,7 @@ export function AlbumMasonry({ albums }: { albums: AlbumCard[] }) {
       maxColumns={3}
       gap={20}
       render={(a) => (
-        <Link href={`/albums/${a.slug}`} className="group relative block overflow-hidden rounded-lg bg-neutral-900">
+        <Link href={`/albums/${a.slug}`} className="group relative block overflow-hidden rounded-2xl bg-neutral-900 sm:rounded-lg">
           {a.cover ? (
             <PhotoImage
               photo={a.cover}

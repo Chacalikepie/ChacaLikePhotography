@@ -19,7 +19,8 @@ type Props = {
 
 /**
  * Justified rows (photos keep their aspect ratio and each row fills the width). Rows are
- * at most 140px tall on phones, so several photos share a row there too.
+ * at most 140px tall on phones, so several photos share a row there too; on phones the
+ * photos also get rounded corners and 8px gaps (Pinterest-style).
  * with one lightbox that spans every section, so arrow keys walk the whole page.
  */
 export function Gallery({ sections, rowHeight = 240, gap = 6, interactive = true, captions }: Props) {
@@ -37,8 +38,8 @@ export function Gallery({ sections, rowHeight = 240, gap = 6, interactive = true
             </h2>
           )}
           <div
-            className="flex flex-wrap [--row-h:min(var(--row-h-wide),140px)] sm:[--row-h:var(--row-h-wide)]"
-            style={{ gap: `min(${gap}px, 1vw)`, ["--row-h-wide" as string]: `${rowHeight}px` }}
+            className="flex flex-wrap gap-2 [--row-h:min(var(--row-h-wide),140px)] sm:gap-[var(--gap-wide)] sm:[--row-h:var(--row-h-wide)]"
+            style={{ ["--gap-wide" as string]: `${gap}px`, ["--row-h-wide" as string]: `${rowHeight}px` }}
           >
             {section.photos.map((p) => {
               const ratio = p.width / p.height;
@@ -59,7 +60,7 @@ export function Gallery({ sections, rowHeight = 240, gap = 6, interactive = true
                   key={p.id}
                   href={`/photo/${p.id}`}
                   onClick={lightbox.onLinkClick(p.id)}
-                  className="relative block overflow-hidden bg-neutral-900"
+                  className="relative block overflow-hidden rounded-xl bg-neutral-900 sm:rounded-none"
                   style={style}
                 >
                   {inner}

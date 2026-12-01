@@ -29,7 +29,7 @@ export function PhotoMasonry({
         minColumnWidth={minColumnWidth}
         minColumns={2}
         render={(p) => (
-          <Link href={`/photo/${p.id}`} onClick={lightbox.onLinkClick(p.id)} className="group block overflow-hidden bg-neutral-900">
+          <Link href={`/photo/${p.id}`} onClick={lightbox.onLinkClick(p.id)} className="group block overflow-hidden rounded-2xl bg-neutral-900 sm:rounded-none">
             <PhotoImage
               photo={p}
               sizes={`(max-width: 640px) 50vw, ${Math.round(minColumnWidth * 1.6)}px`}
