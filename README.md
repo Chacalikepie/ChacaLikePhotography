@@ -94,6 +94,7 @@ Live site: https://chacalikesphotography.vercel.app
 
 - **Edit the live site:** `docker compose up -d`, then `npm run admin`, then sign in at http://localhost:3001/admin. Uploads, edits, favourites and publishing show on the site immediately.
 - **Deploy code changes:** push to `main` on GitHub. Vercel rebuilds and redeploys on its own.
+- **Bulk import a folder of folders:** `npm run live:import -- "E:\Pictures6\Birds" --skip "Some folder" --publish`. Each subfolder becomes an album ("BurkeLake-Feb28" → "Burke Lake, Feb 28"), with its photos in date order and the album dates taken from the photos. It's safe to re-run: files already in the library are skipped.
 - **Experiment safely:** `npm run dev` (port 3000) still uses `.env` and your local Docker database, so nothing there touches the live site. Run the e2e tests here only, never against the live admin.
 - **Database changes:** after pulling a version with new migrations, run `npm run admin:migrate` before the next Vercel deploy goes out.
 - **Back up your originals:** with this setup they exist only on your computer, in the MinIO Docker volume and your own photo folders.
