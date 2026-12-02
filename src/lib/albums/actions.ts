@@ -7,8 +7,12 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { publicPhotoSelect, toPublicPhoto } from "@/lib/photos/public";
+import type { PublicPhoto } from "@/lib/photos/types";
+import { deleteUnusedTags, upsertTags } from "@/lib/tags/upsert";
+import { appendPhotosToAlbum, chronological } from "./append";
 import { addPhotoBlocks, allPhotoIds, slugify } from "./blocks";
-import { getPickerPhotos, toAlbumBlock } from "./queries";
+import { getPickerPhotos } from "./queries";
 import { albumStateSchema } from "./schema";
 import type { AlbumState } from "./types";
 
@@ -22,17 +26,6 @@ async function uniqueSlug(base: string, exceptId?: string): Promise<string> {
     const clash = await db.album.findFirst({ where: { slug, NOT: exceptId ? { id: exceptId } : undefined }, select: { id: true } });
     if (!clash) return slug;
   }
-}
-
-/** Photo ids sorted by capture date, oldest first, so trips read in the order they happened. */
-async function chronological(photoIds: string[]): Promise<string[]> {
-  if (!photoIds.length) return [];
-  const rows = await db.photo.findMany({
-    where: { id: { in: photoIds } },
-    select: { id: true },
-    orderBy: [{ takenAt: "asc" }, { id: "asc" }],
-  });
-  return rows.map((r) => r.id);
 }
 
 export async function createAlbum(formData: FormData) {
@@ -158,23 +151,32 @@ export async function moveAlbum(id: string, direction: "up" | "down") {
 /** Used by the library's "Add to album" bulk action. */
 export async function addPhotosToAlbum(albumId: string, photoIds: string[]) {
   await requireAdmin();
-  const album = await db.album.findUnique({
-    where: { id: albumId },
-    include: { blocks: { orderBy: { order: "asc" } } },
-  });
-  if (!album) return { ok: false as const, error: "Album not found" };
+  const res = await appendPhotosToAlbum(albumId, z.array(z.string().min(1)).max(5_000).parse(photoIds));
+  return res ? { ok: true as const, added: res.added } : { ok: false as const, error: "Album not found" };
+}
 
-  const current = album.blocks.map(toAlbumBlock);
-  const next = addPhotoBlocks(current, await chronological(photoIds), (album.layoutOptions as { gridColumns?: number })?.gridColumns);
-  const added = next.slice(current.length);
-  await db.albumBlock.createMany({
-    data: added.map((b, i) => ({
-      id: b.id, albumId, order: current.length + i, type: b.type, photoId: b.photoId,
-      data: b.data as Prisma.InputJsonObject, gridX: b.gridX, gridY: b.gridY, gridW: b.gridW, gridH: b.gridH,
-    })),
-  });
-  revalidatePath(`/albums/${album.slug}`);
-  return { ok: true as const, added: added.length };
+/**
+ * Set the tags an album auto-adds photos by. Returns the photos that have them now, for the
+ * editor to add (through its own state, so autosave keeps them); photos tagged later are
+ * added on the server as they're tagged.
+ */
+export async function setAlbumAutoTags(albumId: string, tagNames: string[]): Promise<{ tags: string[]; photos: PublicPhoto[] }> {
+  await requireAdmin();
+  const tags = await upsertTags(z.array(z.string()).max(20).parse(tagNames));
+  const ids = tags.map((t) => t.id);
+  await db.$transaction([
+    db.albumAutoTag.deleteMany({ where: { albumId, tagId: { notIn: ids } } }),
+    db.albumAutoTag.createMany({ data: ids.map((tagId) => ({ albumId, tagId })), skipDuplicates: true }),
+  ]);
+  await deleteUnusedTags(); // a tag only this rule kept alive, and now no longer used
+  const rows = ids.length
+    ? await db.photo.findMany({
+        where: { status: "READY", tags: { some: { tagId: { in: ids } } } },
+        select: publicPhotoSelect,
+        orderBy: [{ takenAt: "asc" }, { id: "asc" }],
+      })
+    : [];
+  return { tags: tags.map((t) => t.name), photos: rows.filter((r) => r.variants.length).map(toPublicPhoto) };
 }
 
 /**

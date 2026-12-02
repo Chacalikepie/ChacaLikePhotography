@@ -9,6 +9,7 @@ import type { PublicPhoto } from "@/lib/photos/types";
 import { AlbumHeader } from "@/components/layouts/AlbumHeader";
 import { LayoutRenderer } from "@/components/layouts/LayoutRenderer";
 import { AlbumPassword } from "./AlbumPassword";
+import { AutoAddTags } from "./AutoAddTags";
 import { ExportDialog } from "./ExportDialog";
 import { GridEditor } from "./GridEditor";
 import { PhotoPicker } from "./PhotoPicker";
@@ -19,12 +20,13 @@ import { useAutosave, type SaveStatus } from "./useAutosave";
 type Tab = "arrange" | "details" | "preview";
 
 export function AlbumEditor({
-  albumId, initialState, initialPhotos, initialLocked,
+  albumId, initialState, initialPhotos, initialLocked, initialAutoTags,
 }: {
   albumId: string;
   initialState: AlbumState;
   initialPhotos: PhotoMap;
   initialLocked: boolean;
+  initialAutoTags: string[];
 }) {
   const [state, setState] = useState(initialState);
   const [photos, setPhotos] = useState(initialPhotos);
@@ -153,6 +155,15 @@ export function AlbumEditor({
         </>
       )}
 
+      {tab === "details" && (
+        <AutoAddTags
+          albumId={albumId}
+          initialTags={initialAutoTags}
+          albumPhotoIds={new Set(albumPhotoIds)}
+          locked={initialLocked}
+          onPhotos={addPhotos}
+        />
+      )}
       {tab === "details" && (
         <DetailsForm
           state={state}

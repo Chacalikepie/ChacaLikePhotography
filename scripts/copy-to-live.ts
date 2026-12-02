@@ -35,7 +35,7 @@ function client(env: Env, p: string, file: string) {
 }
 
 // Parents before children, so foreign keys are satisfied.
-const MODELS = ["Tag", "Photo", "PhotoVariant", "PhotoTag", "Album", "AlbumBlock", "AlbumExport"] as const;
+const MODELS = ["Tag", "Photo", "PhotoVariant", "PhotoTag", "Species", "PhotoSpecies", "Album", "AlbumBlock", "AlbumExport", "AlbumAutoTag", "SiteSetting"] as const;
 const delegate = (db: PrismaClient, model: string) =>
   (db as unknown as Record<string, { findMany: (a?: object) => Promise<object[]>; createMany: (a: object) => Promise<{ count: number }> }>)[
     model[0].toLowerCase() + model.slice(1)

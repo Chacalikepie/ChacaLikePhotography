@@ -47,11 +47,20 @@ async function photoMap(ids: string[], where: Prisma.PhotoWhereInput): Promise<P
 
 /** Everything the album editor needs, including photos that are private or still processing. */
 export async function getAlbumForEditor(id: string) {
-  const album = await db.album.findUnique({ where: { id }, include: orderedBlocks });
+  const album = await db.album.findUnique({
+    where: { id },
+    include: { ...orderedBlocks, autoTags: { select: { tag: { select: { name: true } } }, orderBy: { tag: { name: "asc" } } } },
+  });
   if (!album) return null;
   const state = toAlbumState(album);
   const ids = [...allPhotoIds(state.blocks), ...(state.coverPhotoId ? [state.coverPhotoId] : [])];
-  return { id: album.id, state, locked: !!album.passwordHash, photos: await photoMap(ids, { status: "READY" }) };
+  return {
+    id: album.id,
+    state,
+    locked: !!album.passwordHash,
+    autoTags: album.autoTags.map((a) => a.tag.name),
+    photos: await photoMap(ids, { status: "READY" }),
+  };
 }
 
 /**

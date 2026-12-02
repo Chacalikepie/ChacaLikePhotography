@@ -51,8 +51,8 @@ enum JobStatus {
 }
 
 model Photo {
-  id               String        @id @default(cuid())
-  hash             String        @unique // sha256 of original, for duplicate detection
+  id               String @id @default(cuid())
+  hash             String @unique // sha256 of original, for duplicate detection
   originalKey      String
   originalFilename String
   mimeType         String
@@ -85,10 +85,12 @@ model Photo {
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
-  variants    PhotoVariant[]
-  blocks      AlbumBlock[]
-  coverOf     Album[]        @relation("AlbumCover")
-  tags        PhotoTag[]
+  variants PhotoVariant[]
+  blocks   AlbumBlock[]
+  coverOf  Album[]        @relation("AlbumCover")
+  tags     PhotoTag[]
+  species  PhotoSpecies[]
+  plateOf  Species[]      @relation("SpeciesPlate")
 
   @@index([takenAt])
   @@index([status])
@@ -126,9 +128,22 @@ model Album {
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
 
-  coverPhoto Photo?        @relation("AlbumCover", fields: [coverPhotoId], references: [id], onDelete: SetNull)
+  coverPhoto Photo?         @relation("AlbumCover", fields: [coverPhotoId], references: [id], onDelete: SetNull)
   blocks     AlbumBlock[]
   exports    AlbumExport[]
+  autoTags   AlbumAutoTag[]
+}
+
+// "Auto-add photos tagged …": tagging a photo with one of these adds it to the album.
+model AlbumAutoTag {
+  albumId String
+  tagId   String
+
+  album Album @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  tag   Tag   @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([albumId, tagId])
+  @@index([tagId])
 }
 
 model AlbumBlock {
@@ -164,10 +179,11 @@ model AlbumExport {
 }
 
 model Tag {
-  id     String     @id @default(cuid())
-  name   String     @unique // as first typed, e.g. "Street"
-  slug   String     @unique // URL form, e.g. "street"; also how tags are matched case-insensitively
-  photos PhotoTag[]
+  id         String         @id @default(cuid())
+  name       String         @unique // as first typed, e.g. "Street"
+  slug       String         @unique // URL form, e.g. "street"; also how tags are matched case-insensitively
+  photos     PhotoTag[]
+  autoAlbums AlbumAutoTag[]
 }
 
 model PhotoTag {
@@ -179,4 +195,56 @@ model PhotoTag {
 
   @@id([photoId, tagId])
   @@index([tagId])
+}
+
+// Wildlife field guide (animals). Birds come from eBird, other animals from iNaturalist; photos are linked by hand.
+enum SpeciesGroup {
+  BIRDS
+  MAMMALS
+  REPTILES
+  AMPHIBIANS
+  FISH
+  INSECTS
+  ARACHNIDS
+  OTHER
+}
+
+model Species {
+  id             String       @id @default(cuid())
+  slug           String       @unique // URL form of the common name, e.g. "snowy-egret"
+  commonName     String
+  scientificName String?
+  group          SpeciesGroup @default(OTHER)
+  taxonOrder     String? // the taxonomic order, e.g. "Pelecaniformes"
+  family         String? // e.g. "Ardeidae"
+  // Birds only: position in the eBird/Clements checklist (field-guide order).
+  ebirdOrder     Float?
+  // Where it was picked from: birds from eBird (species code, e.g. "grbher3"), other animals from iNaturalist.
+  ebirdCode      String?      @unique
+  inatTaxonId    Int?         @unique
+  blurb          String?
+  platePhotoId   String? // the photo on its card and at the top of its page
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  platePhoto Photo?         @relation("SpeciesPlate", fields: [platePhotoId], references: [id], onDelete: SetNull)
+  photos     PhotoSpecies[]
+}
+
+model PhotoSpecies {
+  photoId   String
+  speciesId String
+
+  photo   Photo   @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  species Species @relation(fields: [speciesId], references: [id], onDelete: Cascade)
+
+  @@id([photoId, speciesId])
+  @@index([speciesId])
+}
+
+// Site-wide text and settings by key, e.g. "wildlife.intro" (the blurb at the top of /wildlife).
+model SiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }

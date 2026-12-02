@@ -118,9 +118,10 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await expect(page.getByRole("button", { name: `Remove tag ${HARBOUR_TAG}` })).toBeVisible();
   await page.getByLabel("Favourite", { exact: true }).check();
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  // Saving goes back to the library; open the photo again to check what was saved.
+  await expect(page).toHaveURL(/\/admin\/library$/);
+  await page.locator(`a[href^="/admin/photos/"]`).filter({ has: page.locator(`img[alt="${RUN}-e2e-5.png"]`) }).click();
   await expect(page.getByText("date from set by hand")).toBeVisible();
-  await page.reload();
   await expect(page.getByRole("button", { name: `Remove tag ${HARBOUR_TAG}` })).toBeVisible(); // tag was saved
 
   // --- Album ---------------------------------------------------------------------------
@@ -272,7 +273,7 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   // Put a beach photo on the home page from the admin: it shows in the home page's Highlights.
   await page.goto(`/admin/library?tag=${BEACH_TAG}`);
   const favHref = await page.locator("a[href^='/admin/photos/']").first().getAttribute("href");
-  const favId = favHref!.split("/").pop()!;
+  const favId = favHref!.split("?")[0].split("/").pop()!;
   await page.getByRole("button", { name: "Select", exact: true }).click();
   await page.locator("button.aspect-square").first().click();
   await page.getByRole("button", { name: "⌂ Home" }).click();
@@ -294,7 +295,7 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await page.locator("a[href^='/admin/photos/']").first().click();
   await page.getByLabel("Show on public site").uncheck();
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname === "/admin/library" && url.searchParams.get("tag") === HARBOUR_TAG); // back where it came from
   expect((await pub.goto(`/tags/${HARBOUR_TAG}`))?.status()).toBe(404);
   await pub.goto("/timeline?year=2001");
   await expect(pub.getByRole("link", { name: new RegExp(HARBOUR_TAG) })).toHaveCount(0);

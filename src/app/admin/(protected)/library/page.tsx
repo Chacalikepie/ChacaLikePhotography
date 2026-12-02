@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { groupByYearMonth } from "@/lib/photos/group";
+import { groupByAddedDay, groupByYearMonth } from "@/lib/photos/group";
 import { getLibraryPhotos, getPhotoYears } from "@/lib/photos/queries";
 import { getAllTags } from "@/lib/tags/queries";
 import { AutoRefresh } from "./client";
@@ -11,29 +11,39 @@ export const dynamic = "force-dynamic";
 export default async function LibraryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ year?: string; tag?: string }>;
+  searchParams: Promise<{ year?: string; tag?: string; wildlife?: string; species?: string; sort?: string }>;
 }) {
-  const { year: yearParam, tag } = await searchParams;
+  const { year: yearParam, tag, wildlife: wildlifeParam, species, sort: sortParam } = await searchParams;
+  const sort = sortParam === "added" ? "added" : undefined;
   const year = yearParam ? Number(yearParam) || undefined : undefined;
-  const [photos, years, albums, processingCount, tags] = await Promise.all([
-    getLibraryPhotos({ year, tag }),
+  const wildlife = wildlifeParam === "yes" || wildlifeParam === "no" ? wildlifeParam : undefined;
+  const [photos, years, albums, processingCount, tags, wildlifeCount, activeSpecies] = await Promise.all([
+    getLibraryPhotos({ year, tag, wildlife, species, sort }),
     getPhotoYears(),
     db.album.findMany({ select: { id: true, title: true }, orderBy: [{ order: "asc" }, { createdAt: "desc" }] }),
     // Counted across the whole library: until EXIF is read, a new photo sits under its
     // upload date, so it may be outside the year being viewed and move into it later.
     db.photo.count({ where: { status: { in: ["PENDING", "PROCESSING"] } } }),
     getAllTags(),
+    db.photo.count({ where: { species: { some: {} } } }),
+    species ? db.species.findUnique({ where: { slug: species }, select: { id: true, commonName: true } }) : null,
   ]);
-  const items: LibraryItem[] = photos.map((p) => ({ ...p, takenAt: p.takenAt.toISOString() }));
-  const groups = groupByYearMonth(items);
+  const items: LibraryItem[] = photos.map((p) => ({ ...p, takenAt: p.takenAt.toISOString(), createdAt: p.createdAt.toISOString() }));
+  const groups = sort === "added" ? groupByAddedDay(items) : groupByYearMonth(items);
   const processing = processingCount > 0;
   const activeTag = tag ? tags.find((t) => t.slug === tag) : undefined;
 
-  // Year and tag filters combine; each link keeps the other filter.
-  const href = (p: { year?: number; tag?: string }) => {
+  // Filters combine; each link keeps the others (a species implies wildlife).
+  type Filters = { year?: number; tag?: string; wildlife?: "yes" | "no"; species?: string; sort?: "added" };
+  const current: Filters = { year, tag, wildlife, species, sort };
+  const href = (change: Partial<Filters>) => {
+    const p = { ...current, ...change };
     const q = new URLSearchParams();
     if (p.year) q.set("year", String(p.year));
     if (p.tag) q.set("tag", p.tag);
+    if (p.species) q.set("species", p.species);
+    else if (p.wildlife) q.set("wildlife", p.wildlife);
+    if (p.sort) q.set("sort", p.sort);
     const s = q.toString();
     return s ? `/admin/library?${s}` : "/admin/library";
   };
@@ -45,18 +55,23 @@ export default async function LibraryPage({
         <h1 className="text-2xl font-semibold">Library</h1>
         <span className="text-sm text-neutral-400">
           {photos.length} photos{activeTag && <> tagged <span className="text-white">{activeTag.name}</span></>}
+          {activeSpecies && <> of <span className="text-white">{activeSpecies.commonName}</span></>}
         </span>
         {processing && <span className="text-sm text-amber-400">Processing {processingCount}…</span>}
-        <Link href="/admin/upload" className="ml-auto rounded bg-white px-3 py-1.5 text-sm font-medium text-black">
+        <nav className="ml-auto flex gap-1 rounded-full border border-neutral-700 p-0.5 text-sm" aria-label="Sort">
+          <SortLink href={href({ sort: undefined })} active={!sort}>Date taken</SortLink>
+          <SortLink href={href({ sort: "added" })} active={sort === "added"}>Recently added</SortLink>
+        </nav>
+        <Link href="/admin/upload" className=" rounded bg-white px-3 py-1.5 text-sm font-medium text-black">
           Upload
         </Link>
       </div>
 
       {years.length > 1 && (
         <nav className="flex flex-wrap gap-2 text-sm" aria-label="Filter by year">
-          <FilterLink href={href({ tag })} active={!year}>All years</FilterLink>
+          <FilterLink href={href({ year: undefined })} active={!year}>All years</FilterLink>
           {years.map((y) => (
-            <FilterLink key={y.year} href={href({ year: y.year, tag })} active={year === y.year}>
+            <FilterLink key={y.year} href={href({ year: y.year })} active={year === y.year}>
               {y.year} <span className="opacity-60">{y.count}</span>
             </FilterLink>
           ))}
@@ -66,9 +81,9 @@ export default async function LibraryPage({
       {tags.length > 0 && (
         <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Filter by tag">
           <span className="text-neutral-500">Tags</span>
-          <FilterLink href={href({ year })} active={!tag}>All</FilterLink>
+          <FilterLink href={href({ tag: undefined })} active={!tag}>All</FilterLink>
           {tags.map((t) => (
-            <FilterLink key={t.id} href={href({ year, tag: t.slug })} active={tag === t.slug}>
+            <FilterLink key={t.id} href={href({ tag: t.slug })} active={tag === t.slug}>
               {t.name} <span className="opacity-60">{t.count}</span>
             </FilterLink>
           ))}
@@ -76,18 +91,43 @@ export default async function LibraryPage({
         </nav>
       )}
 
+      {wildlifeCount > 0 && (
+        <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Filter by wildlife">
+          <span className="text-neutral-500">Wildlife</span>
+          <FilterLink href={href({ wildlife: undefined, species: undefined })} active={!wildlife && !species}>All</FilterLink>
+          <FilterLink href={href({ wildlife: "yes", species: undefined })} active={wildlife === "yes" && !species}>
+            Has a species <span className="opacity-60">{wildlifeCount}</span>
+          </FilterLink>
+          <FilterLink href={href({ wildlife: "no", species: undefined })} active={wildlife === "no" && !species}>No species</FilterLink>
+          {activeSpecies && <FilterLink href={href({ species })} active>{activeSpecies.commonName}</FilterLink>}
+          <Link href="/admin/wildlife" className="ml-1 text-neutral-500 underline hover:text-white">Manage</Link>
+        </nav>
+      )}
+
       {photos.length === 0 ? (
         <p className="rounded-xl border border-neutral-800 p-10 text-center text-neutral-400">
-          {tag || year ? (
+          {tag || year || wildlife || species ? (
             <>No photos match. <Link href="/admin/library" className="text-white underline">Clear filters</Link>.</>
           ) : (
             <>No photos yet. <Link href="/admin/upload" className="text-white underline">Upload some</Link>.</>
           )}
         </p>
       ) : (
-        <LibraryGrid groups={groups} albums={albums} tags={tags} />
+        <LibraryGrid groups={groups} albums={albums} tags={tags} groupNoun={sort === "added" ? "day" : "month"} />
       )}
     </div>
+  );
+}
+
+function SortLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={`rounded-full px-3 py-1 ${active ? "bg-white text-black" : "text-neutral-400 hover:text-white"}`}
+    >
+      {children}
+    </Link>
   );
 }
 

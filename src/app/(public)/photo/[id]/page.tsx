@@ -5,6 +5,7 @@ import { PhotoImage } from "@/components/gallery/PhotoImage";
 import { formatCamera, formatSettings, formatTakenDate } from "@/lib/photos/format";
 import { getPublicPhotoWithNeighbours } from "@/lib/photos/public";
 import { getPhotoTags } from "@/lib/tags/queries";
+import { getPhotoSpecies } from "@/lib/species/queries";
 import { TagChips } from "@/components/tags/TagChips";
 import { PhotoKeyboardNav } from "./PhotoKeyboardNav";
 
@@ -29,7 +30,8 @@ export default async function PhotoPage({ params }: Props) {
   const data = await getPublicPhotoWithNeighbours((await params).id);
   if (!data) notFound();
   const { photo, newerId, olderId } = data;
-  const tags = await getPhotoTags(photo.id); // the photo is public, so its tags are too
+  // The photo is public, so its tags and species are too.
+  const [tags, species] = await Promise.all([getPhotoTags(photo.id), getPhotoSpecies(photo.id)]);
 
   const camera = formatCamera(photo.exif);
   const settings = formatSettings(photo.exif);
@@ -65,6 +67,16 @@ export default async function PhotoPage({ params }: Props) {
               </div>
             ))}
           </dl>
+          {species.length > 0 && (
+            <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm">
+              {species.map((s) => (
+                <Link key={s.id} href={`/wildlife/${encodeURIComponent(s.slug)}`} className="text-neutral-300 underline-offset-4 hover:text-white hover:underline">
+                  {s.commonName}
+                  {s.scientificName && <i className="ml-1.5 text-neutral-500">{s.scientificName}</i>} →
+                </Link>
+              ))}
+            </p>
+          )}
           {tags.length > 0 && <div className="pt-2"><TagChips tags={tags} showCounts={false} /></div>}
         </div>
 

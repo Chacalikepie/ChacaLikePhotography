@@ -5,12 +5,20 @@ import { db } from "@/lib/db";
 import { formatCamera, formatSettings, formatTakenDate } from "@/lib/photos/format";
 import { publicPhotoSelect, toPublicPhoto } from "@/lib/photos/public";
 import { getAllTags, getPhotoTags } from "@/lib/tags/queries";
+import { getPhotoSpecies } from "@/lib/species/queries";
+import { choiceFromSpecies } from "@/lib/species/types";
 import { PhotoDetailsForm } from "./PhotoDetailsForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminPhotoPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AdminPhotoPage({
+  params, searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string }>;
+}) {
   const { id } = await params;
+  const fromLibrary = (await searchParams).from === "library";
   const row = await db.photo.findUnique({
     where: { id },
     select: {
@@ -20,7 +28,7 @@ export default async function AdminPhotoPage({ params }: { params: Promise<{ id:
     },
   });
   if (!row) notFound();
-  const [tags, allTags] = await Promise.all([getPhotoTags(id), getAllTags()]);
+  const [tags, allTags, species] = await Promise.all([getPhotoTags(id), getAllTags(), getPhotoSpecies(id)]);
   const photo = row.variants.length ? toPublicPhoto(row) : null;
   const albums = [...new Map(row.blocks.map((b) => [b.album.id, b.album])).values()];
 
@@ -57,6 +65,7 @@ export default async function AdminPhotoPage({ params }: { params: Promise<{ id:
           </div>
           <PhotoDetailsForm
             id={id}
+            fromLibrary={fromLibrary}
             initial={{
               title: row.title ?? "",
               caption: row.caption ?? "",
@@ -66,6 +75,7 @@ export default async function AdminPhotoPage({ params }: { params: Promise<{ id:
               isPublic: row.isPublic,
               takenAt: row.takenAt.toISOString().slice(0, 16),
               tags: tags.map((t) => t.name),
+              species: species.map(choiceFromSpecies),
             }}
             tagSuggestions={allTags}
           />

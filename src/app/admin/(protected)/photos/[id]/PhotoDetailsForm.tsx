@@ -5,12 +5,26 @@ import { useState, useTransition } from "react";
 import { deletePhotos, updatePhotoDetails } from "@/lib/photos/actions";
 import { setPhotoTags } from "@/lib/tags/actions";
 import { TagInput, type TagSuggestion } from "@/components/tags/TagInput";
+import { SpeciesPicker } from "@/components/species/SpeciesPicker";
+import { setPhotoSpecies } from "@/lib/species/actions";
+import type { SpeciesChoice } from "@/lib/species/types";
 
 type Values = {
-  title: string; caption: string; alt: string; isFavorite: boolean; onHomepage: boolean; isPublic: boolean; takenAt: string; tags: string[];
+  title: string; caption: string; alt: string; isFavorite: boolean; onHomepage: boolean; isPublic: boolean; takenAt: string; tags: string[]; species: SpeciesChoice[];
 };
 
-export function PhotoDetailsForm({ id, initial, tagSuggestions }: { id: string; initial: Values; tagSuggestions: TagSuggestion[] }) {
+/**
+ * Saving goes back to the library. Opened from the library, that's a browser "back", so its
+ * filters, sort and scroll position are kept.
+ */
+export function PhotoDetailsForm({
+  id, initial, tagSuggestions, fromLibrary,
+}: {
+  id: string;
+  initial: Values;
+  tagSuggestions: TagSuggestion[];
+  fromLibrary: boolean;
+}) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   const [saving, startSaving] = useTransition();
@@ -25,13 +39,15 @@ export function PhotoDetailsForm({ id, initial, tagSuggestions }: { id: string; 
       onSubmit={(e) => {
         e.preventDefault();
         startSaving(async () => {
-          const { tags, ...details } = v;
+          const { tags, species, ...details } = v;
           await Promise.all([
             updatePhotoDetails(id, { ...details, takenAt: v.takenAt !== initial.takenAt ? v.takenAt : null }),
             setPhotoTags(id, tags),
+            setPhotoSpecies(id, species.map((s) => s.ref)),
           ]);
           setSaved(true);
-          router.refresh();
+          if (fromLibrary) router.back();
+          else router.push("/admin/library");
         });
       }}
     >
@@ -46,6 +62,10 @@ export function PhotoDetailsForm({ id, initial, tagSuggestions }: { id: string; 
       <div className="space-y-1">
         <span className="text-neutral-400">Tags</span>
         <TagInput value={v.tags} onChange={(tags) => set({ tags })} suggestions={tagSuggestions} placeholder="e.g. street, sunset, Kyoto" />
+      </div>
+      <div className="space-y-1">
+        <span className="text-neutral-400">Species <span className="text-neutral-600">(puts the photo in the Wildlife field guide)</span></span>
+        <SpeciesPicker value={v.species} onChange={(species) => set({ species })} />
       </div>
       <label className="block space-y-1">
         <span className="text-neutral-400">Alt text <span className="text-neutral-600">(describes the photo for screen readers)</span></span>

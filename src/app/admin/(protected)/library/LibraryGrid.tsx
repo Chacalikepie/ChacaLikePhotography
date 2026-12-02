@@ -10,11 +10,14 @@ import { clickSelect, preventShiftTextSelect } from "@/lib/selection";
 import { tagSlug } from "@/lib/tags/normalize";
 import type { TagCount } from "@/lib/tags/queries";
 import { TagInput } from "@/components/tags/TagInput";
+import { SpeciesPicker } from "@/components/species/SpeciesPicker";
+import { addSpeciesToPhotos, removeSpeciesFromPhotos } from "@/lib/species/actions";
+import type { SpeciesChoice } from "@/lib/species/types";
 import type { YearGroup } from "@/lib/photos/group";
 import type { LibraryPhoto } from "@/lib/photos/queries";
 import { RetryButton } from "./client";
 
-export type LibraryItem = Omit<LibraryPhoto, "takenAt"> & { takenAt: string };
+export type LibraryItem = Omit<LibraryPhoto, "takenAt" | "createdAt"> & { takenAt: string; createdAt: string };
 
 /**
  * Date-grouped library grid. Click a photo to edit it, or switch to Select for bulk actions.
@@ -22,11 +25,13 @@ export type LibraryItem = Omit<LibraryPhoto, "takenAt"> & { takenAt: string };
  * outside Select mode starts selecting).
  */
 export function LibraryGrid({
-  groups, albums, tags,
+  groups, albums, tags, groupNoun = "month",
 }: {
   groups: YearGroup<LibraryItem>[];
   albums: { id: string; title: string }[];
   tags: TagCount[];
+  /** What each sub-group is: a month taken (default) or an upload day ("Recently added"). */
+  groupNoun?: "month" | "day";
 }) {
   const router = useRouter();
   const [selecting, setSelecting] = useState(false);
@@ -38,12 +43,20 @@ export function LibraryGrid({
   const ids = [...selected];
   const [tagging, setTagging] = useState(false);
   const [newTags, setNewTags] = useState<string[]>([]);
+  const [naming, setNaming] = useState(false); // the "Species…" panel
+  const [newSpecies, setNewSpecies] = useState<SpeciesChoice[]>([]);
   const items = useMemo(() => groups.flatMap((y) => y.months.flatMap((m) => m.photos)), [groups]);
   // Tags that at least one selected photo has, for "Remove tag…".
   const selectedTags = useMemo(() => {
     const slugs = new Set(items.filter((p) => selected.has(p.id)).flatMap((p) => p.tags.map(tagSlug)));
     return tags.filter((t) => slugs.has(t.slug));
   }, [items, selected, tags]);
+  // Species that at least one selected photo has, for "Remove species…".
+  const selectedSpecies = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of items) if (selected.has(p.id)) for (const s of p.species) m.set(s.id, s.commonName);
+    return [...m].map(([id, commonName]) => ({ id, commonName })).sort((a, b) => a.commonName.localeCompare(b.commonName));
+  }, [items, selected]);
   const order = useMemo(() => items.map((p) => p.id), [items]);
   const anchor = useRef<string | null>(null);
   const clickPhoto = (id: string, shift: boolean) => {
@@ -72,7 +85,7 @@ export function LibraryGrid({
       router.refresh();
     });
 
-  const exitSelect = () => { setSelecting(false); setSelected(new Set()); setConfirmDelete(false); setTagging(false); anchor.current = null; };
+  const exitSelect = () => { setSelecting(false); setSelected(new Set()); setConfirmDelete(false); setTagging(false); setNaming(false); anchor.current = null; };
 
   return (
     <div className="space-y-6">
@@ -113,7 +126,7 @@ export function LibraryGrid({
               <option value="__new">+ New album</option>
               {albums.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
             </select>
-            <ToolbarButton disabled={!ids.length || busy} onClick={() => setTagging((t) => !t)}>Tag…</ToolbarButton>
+            <ToolbarButton disabled={!ids.length || busy} onClick={() => { setTagging((t) => !t); setNaming(false); }}>Tag…</ToolbarButton>
             {selectedTags.length > 0 && (
               <select
                 disabled={!ids.length || busy}
@@ -126,6 +139,21 @@ export function LibraryGrid({
               >
                 <option value="">Remove tag…</option>
                 {selectedTags.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            )}
+            <ToolbarButton disabled={!ids.length || busy} onClick={() => { setNaming((n) => !n); setTagging(false); }}>Species…</ToolbarButton>
+            {selectedSpecies.length > 0 && (
+              <select
+                disabled={!ids.length || busy}
+                value=""
+                onChange={(e) => {
+                  const sp = selectedSpecies.find((x) => x.id === e.target.value);
+                  if (sp) run(() => removeSpeciesFromPhotos(ids, sp.id), `Removed ${sp.commonName}`);
+                }}
+                className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 disabled:opacity-40"
+              >
+                <option value="">Remove species…</option>
+                {selectedSpecies.map((x) => <option key={x.id} value={x.id}>{x.commonName}</option>)}
               </select>
             )}
             {confirmDelete ? (
@@ -166,6 +194,26 @@ export function LibraryGrid({
             </button>
           </div>
         )}
+        {selecting && naming && (
+          <div className="flex w-full flex-wrap items-start gap-2 pt-1">
+            <div className="min-w-64 flex-1">
+              <SpeciesPicker value={newSpecies} onChange={setNewSpecies} autoFocus />
+            </div>
+            <button
+              disabled={!ids.length || !newSpecies.length || busy}
+              onClick={() =>
+                run(async () => {
+                  await addSpeciesToPhotos(ids, newSpecies.map((x) => x.ref));
+                  setNewSpecies([]);
+                  setNaming(false);
+                }, `Set species on ${ids.length} photo${ids.length === 1 ? "" : "s"}`)
+              }
+              className="rounded bg-white px-3 py-1.5 font-medium text-black disabled:opacity-40"
+            >
+              Add to {ids.length} photo{ids.length === 1 ? "" : "s"}
+            </button>
+          </div>
+        )}
         {busy && <span className="text-neutral-500">Working…</span>}
         {!busy && notice && <span className="text-emerald-400">{notice}</span>}
       </div>
@@ -181,7 +229,7 @@ export function LibraryGrid({
                 {m.label} · {m.photos.length}
                 {selecting && (
                   <button onClick={() => selectMany(m.photos)} className="text-xs text-neutral-500 underline hover:text-white">
-                    {m.photos.every((p) => selected.has(p.id)) ? "Deselect month" : "Select month"}
+                    {m.photos.every((p) => selected.has(p.id)) ? `Deselect ${groupNoun}` : `Select ${groupNoun}`}
                   </button>
                 )}
               </h3>
@@ -241,6 +289,11 @@ function Tile({
         {photo.isFavorite && <span className="rounded bg-black/70 px-1 text-amber-300" title="Favorite: on the Favorites page">★</span>}
         {photo.onHomepage && <span className="rounded bg-black/70 px-1 text-sky-300" title="On the home page">⌂</span>}
         {!photo.isPublic && <span className="rounded bg-black/70 px-1 text-neutral-300">Hidden</span>}
+        {photo.species.length > 0 && (
+          <span className="max-w-[9rem] truncate rounded bg-black/70 px-1 text-emerald-300" title={photo.species.map((s) => s.commonName).join(", ")}>
+            {photo.species.map((s) => s.commonName).join(", ")}
+          </span>
+        )}
       </div>
       <span className="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-gradient-to-t from-black/80 to-transparent px-2 pb-1 pt-4 text-[11px] text-neutral-200 opacity-0 transition group-hover:opacity-100">
         {date}
@@ -263,7 +316,7 @@ function Tile({
         <button onMouseDown={preventShiftTextSelect} onClick={(e) => onSelect(e.shiftKey)} className={`${cls} w-full`}>{body}</button>
       ) : (
         <Link
-          href={`/admin/photos/${photo.id}`}
+          href={`/admin/photos/${photo.id}?from=library`}
           className={cls}
           onMouseDown={preventShiftTextSelect}
           onClick={(e) => {

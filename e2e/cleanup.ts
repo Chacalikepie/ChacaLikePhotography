@@ -1,6 +1,6 @@
 /**
  * Deletes data created by the e2e smoke test, and nothing else: photos whose filename
- * matches "<run>-e2e-…", albums titled "E2E Trip …", tags named "e2e-…", plus their files.
+ * matches "<run>-e2e-…", albums titled "E2E Trip …", tags and species named "e2e-…", plus their files.
  *
  *   npm run e2e:clean            # every e2e run
  *   (used by smoke.spec.ts for just its own run)
@@ -40,7 +40,8 @@ export async function cleanupE2E(run?: string) {
     await db.album.deleteMany({ where: { id: { in: albums.map((a) => a.id) } } });
     await db.photo.deleteMany({ where: { id: { in: photos.map((p) => p.id) } } });
     const tags = await db.tag.deleteMany({ where: { slug: { startsWith: run ? `e2e-${run}-` : "e2e-" } } });
-    return { photos: photos.length, albums: albums.length, tags: tags.count, files: keys.length };
+    const species = await db.species.deleteMany({ where: { slug: { startsWith: run ? `e2e-${run}-` : "e2e-" } } });
+    return { photos: photos.length, albums: albums.length, tags: tags.count, species: species.count, files: keys.length };
   } finally {
     await db.$disconnect();
   }
@@ -49,6 +50,6 @@ export async function cleanupE2E(run?: string) {
 // Run directly: delete every e2e run's data.
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("e2e/cleanup.ts")) {
   cleanupE2E().then((r) =>
-    console.log(`Removed ${r.albums} test album(s), ${r.photos} test photo(s), ${r.tags} test tag(s), ${r.files} file(s).`),
+    console.log(`Removed ${r.albums} test album(s), ${r.photos} test photo(s), ${r.tags} test tag(s), ${r.species} test species, ${r.files} file(s).`),
   );
 }

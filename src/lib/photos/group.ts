@@ -34,3 +34,33 @@ export function groupByYearMonth<T extends { takenAt: Date | string }>(photos: T
   }
   return years;
 }
+
+/**
+ * Group photos (most recently added first) by the day they were uploaded, in this
+ * computer's time zone, inside year groups, for the library's "Recently added" sort.
+ * createdAt is a real instant (unlike takenAt), so local time is right here.
+ */
+export function groupByAddedDay<T extends { createdAt: Date | string }>(photos: T[]): YearGroup<T>[] {
+  const time = (p: T) => new Date(p.createdAt).getTime();
+  const sorted = [...photos].sort((a, b) => time(b) - time(a));
+  const years: YearGroup<T>[] = [];
+
+  for (const photo of sorted) {
+    const d = new Date(photo.createdAt);
+    const year = d.getFullYear();
+    const month = d.getMonth() + 1;
+    const key = `${year}-${String(month).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+    let y = years.at(-1);
+    if (!y || y.year !== year) years.push((y = { year, months: [], count: 0 }));
+
+    let g = y.months.at(-1);
+    if (!g || g.key !== key) {
+      const label = `Added ${d.toLocaleDateString("en", { weekday: "short", day: "numeric", month: "long", year: "numeric" })}`;
+      y.months.push((g = { key, year, month, label, photos: [] }));
+    }
+    g.photos.push(photo);
+    y.count++;
+  }
+  return years;
+}
