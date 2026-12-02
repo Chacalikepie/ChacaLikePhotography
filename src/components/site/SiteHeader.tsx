@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "./ThemeToggle";
+import { Wordmark } from "./Wordmark";
 
 const nav = [
   { href: "/", label: "Home" },
@@ -43,8 +44,9 @@ export function SiteHeader() {
     >
       {/* Phones: name and theme toggle on one row, tabs below. Wider: all on one row. */}
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-10 gap-y-2 px-4 py-3 sm:gap-y-3 sm:px-6 sm:py-6">
-        <Link href="/" className="font-serif text-xl font-medium text-white sm:text-3xl">
-          ChacaLikesPhotography
+        {/* The wordmark, with "Photography" in the accent once off the hero photo. */}
+        <Link href="/" className="font-serif text-xl font-normal tracking-tight text-white sm:text-3xl" aria-label="ChacaLikePhotography, home">
+          <Wordmark plain={overlay} />
         </Link>
         <nav className="order-last flex w-full flex-wrap gap-x-5 gap-y-1 text-[15px] font-semibold sm:order-none sm:w-auto sm:gap-x-6 sm:text-base" aria-label="Site">
           {nav.map((n) => (
@@ -52,9 +54,16 @@ export function SiteHeader() {
               key={n.href}
               href={n.href}
               aria-current={isActive(n.href) ? "page" : undefined}
-              className={`transition-colors ${isActive(n.href) ? "text-white" : overlay ? "text-white/75 hover:text-white" : "text-neutral-400 hover:text-white"}`}
+              className={`group relative py-1 transition-colors ${isActive(n.href) ? "text-white" : overlay ? "text-white/75 hover:text-white" : "text-neutral-400 hover:text-white"}`}
             >
               {n.label}
+              {/* Accent underline: shown under the current page, grows in on hover. */}
+              <span
+                aria-hidden
+                className={`absolute inset-x-0 -bottom-0.5 h-0.5 origin-left rounded-full transition-transform duration-300 ${
+                  overlay ? "bg-white" : "bg-accent"
+                } ${isActive(n.href) ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"}`}
+              />
             </Link>
           ))}
         </nav>

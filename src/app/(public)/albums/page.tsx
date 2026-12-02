@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import { AlbumMasonry } from "@/components/gallery/AlbumMasonry";
 import { getAlbumCards } from "@/lib/albums/queries";
+import { Eyebrow } from "@/components/site/Eyebrow";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Albums · ChacaLikesPhotography" };
+export const metadata: Metadata = { title: "Albums · ChacaLikePhotography" };
 
 export default async function AlbumsPage() {
   const albums = await getAlbumCards({ publishedOnly: true });
   return (
     <div className="space-y-8">
-      <h1 className="text-3xl font-serif font-medium">Albums</h1>
+      <div>
+        <Eyebrow>Explore the stories</Eyebrow>
+        <h1 className="font-serif text-4xl font-light tracking-tight sm:text-5xl">Albums</h1>
+      </div>
       {albums.length ? (
         <AlbumMasonry albums={albums} />
       ) : (

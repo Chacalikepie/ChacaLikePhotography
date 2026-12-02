@@ -31,9 +31,9 @@ export function AlbumMasonry({ albums }: { albums: AlbumCard[] }) {
             />
           ) : (
             // Locked albums (and ones with no photos yet) get a plain tile.
-            // keep-palette: stays dark in light mode, so the white title reads on it.
-            <div className="keep-palette flex aspect-[4/3] items-center justify-center bg-gradient-to-br from-neutral-700 to-neutral-900">
-              {a.locked && <LockIcon className="h-10 w-10 text-neutral-500 transition-colors group-hover:text-neutral-300" />}
+            // A warm terracotta-to-clay tile; the white title reads on it in either theme.
+            <div className="flex aspect-[4/3] items-center justify-center bg-gradient-to-br from-terracotta to-clay">
+              {a.locked && <LockIcon className="keep-palette h-10 w-10 text-white/70 transition-colors group-hover:text-white" />}
             </div>
           )}
           {/* Title over the bottom-left of the cover, with no fade over the photo. White text

@@ -9,6 +9,7 @@ import type { PublicPhoto } from "@/lib/photos/types";
 import { getPhotoTags } from "@/lib/tags/queries";
 import { HeroPhoto } from "@/components/site/HeroPhoto";
 import { PageSnap } from "@/components/site/PageSnap";
+import { Eyebrow } from "@/components/site/Eyebrow";
 
 // A new random photo on every visit.
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ export default async function Home() {
   if (!hero.landscape && !albums.length && !highlights.length) {
     return (
       <div className="py-32 text-center">
-        <h1 className="text-4xl font-serif font-medium">ChacaLikesPhotography</h1>
+        <h1 className="text-4xl font-serif font-medium">ChacaLikePhotography</h1>
         <p className="mt-3 text-neutral-400">Photos coming soon.</p>
       </div>
     );
@@ -47,8 +48,11 @@ export default async function Home() {
       {/* Photos marked "Home" in the admin library, newest first, in justified rows. */}
       {highlights.length > 0 && (
         <section id="highlights" className="snap-start scroll-mt-28 space-y-6">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-2xl font-serif font-medium">Highlights</h2>
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <Eyebrow>Selected work</Eyebrow>
+              <h2 className="font-serif text-3xl font-light tracking-tight sm:text-4xl">Highlights</h2>
+            </div>
             <Link href="/favorites" className="text-sm text-neutral-400 hover:text-white">All favorites →</Link>
           </div>
           <Gallery sections={[{ key: "highlights", photos: highlights }]} rowHeight={260} gap={6} />
@@ -56,8 +60,11 @@ export default async function Home() {
       )}
 
       <section id="albums" className="snap-start scroll-mt-28 space-y-6">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-2xl font-serif font-medium">{albums.length ? "Albums" : "Recent photos"}</h2>
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <Eyebrow>{albums.length ? "Explore the stories" : "Latest"}</Eyebrow>
+            <h2 className="font-serif text-3xl font-light tracking-tight sm:text-4xl">{albums.length ? "Albums" : "Recent photos"}</h2>
+          </div>
           {!highlights.length && <Link href="/favorites" className="text-sm text-neutral-400 hover:text-white">Favorites →</Link>}
         </div>
         {albums.length ? <AlbumMasonry albums={albums} /> : <PhotoMasonry photos={recent} />}
@@ -85,7 +92,8 @@ function Hero({
     // Break out of the page's max-width and top padding to fill the whole viewport.
     <section className="relative left-1/2 -mt-8 h-[100svh] w-screen -translate-x-1/2 snap-start overflow-hidden bg-neutral-900">
       <HeroPhoto landscape={landscape} portrait={portrait} tags={tags} />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-neutral-950/80 to-transparent" />
+      {/* Text over a photo: always a dark fade and white type, in either theme (keep-palette). */}
+      <div className="keep-palette pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/60 to-transparent" />
       {[
         { photo: landscape, cls: same ? "" : "portrait:hidden" },
         ...(same ? [] : [{ photo: portrait, cls: "landscape:hidden" }]),
@@ -93,7 +101,7 @@ function Hero({
         <Link
           key={photo.id}
           href={`/photo/${photo.id}`}
-          className={`absolute bottom-6 left-4 text-sm text-white/80 drop-shadow hover:text-white sm:left-6 ${cls}`}
+          className={`keep-palette absolute bottom-6 left-4 text-xs uppercase tracking-[0.2em] text-white/80 drop-shadow hover:text-white sm:left-6 sm:text-sm ${cls}`}
         >
           {credit(photo)}
         </Link>
@@ -101,7 +109,7 @@ function Hero({
       <a
         href={next}
         aria-label={next === "#highlights" ? "Scroll to highlights" : "Scroll to albums"}
-        className="absolute bottom-5 left-1/2 -translate-x-1/2 animate-bounce rounded-full p-2 text-2xl text-white/80 hover:text-white"
+        className="keep-palette absolute bottom-5 left-1/2 -translate-x-1/2 animate-bounce rounded-full p-2 text-2xl text-white/80 hover:text-white"
       >
         ↓
       </a>

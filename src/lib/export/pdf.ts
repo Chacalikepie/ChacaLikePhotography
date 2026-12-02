@@ -35,7 +35,7 @@ export async function renderUrlToPdf(url: string, opts: { readyTimeoutMs?: numbe
 export async function finishPdf(input: Buffer, g: PrintGeometry, opts: { cropMarks: boolean; title: string }): Promise<Buffer> {
   const doc = await PDFDocument.load(input);
   doc.setTitle(opts.title);
-  doc.setCreator("ChacaLikesPhotography");
+  doc.setCreator("ChacaLikePhotography");
   const pt = (mm: number) => mm * PT_PER_MM;
 
   for (const page of doc.getPages()) {

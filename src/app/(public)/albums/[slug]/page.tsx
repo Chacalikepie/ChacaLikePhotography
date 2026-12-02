@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LayoutRenderer } from "@/components/layouts/LayoutRenderer";
 import { AlbumHeader } from "@/components/layouts/AlbumHeader";
+import { AlbumHero } from "@/components/layouts/AlbumHero";
 import { AlbumUnlock } from "@/components/site/AlbumUnlock";
 import { getPublishedAlbum } from "@/lib/albums/queries";
 
@@ -12,10 +13,10 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const album = await getPublishedAlbum((await params).slug);
   if (!album) return {};
-  if (album.locked) return { title: `${album.title} · ChacaLikesPhotography`, robots: { index: false } };
+  if (album.locked) return { title: `${album.title} · ChacaLikePhotography`, robots: { index: false } };
   const og = album.cover?.sources[Math.min(1, album.cover.sources.length - 1)];
   return {
-    title: `${album.state.title} · ChacaLikesPhotography`,
+    title: `${album.state.title} · ChacaLikePhotography`,
     description: album.state.description ?? undefined,
     openGraph: og ? { images: [{ url: og.src, width: og.width, height: og.height }] } : undefined,
   };
@@ -31,7 +32,7 @@ export default async function AlbumPage({ params }: Props) {
 
   return (
     <div className="space-y-10">
-      <AlbumHeader album={album.state} />
+      {album.cover ? <AlbumHero album={album.state} cover={album.cover} /> : <AlbumHeader album={album.state} />}
       <LayoutRenderer album={album.state} photos={album.photos} />
     </div>
   );

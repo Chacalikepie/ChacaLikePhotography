@@ -15,7 +15,7 @@ const decode = (s: string) => { try { return decodeURIComponent(s); } catch { re
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const tag = await getTagBySlug(decode((await params).slug));
-  return tag ? { title: `#${tag.name} · ChacaLikesPhotography` } : {};
+  return tag ? { title: `#${tag.name} · ChacaLikePhotography` } : {};
 }
 
 /** Every favorite with this tag, grouped by month. */
@@ -35,7 +35,7 @@ export default async function TagPage({ params }: Props) {
     <div className="space-y-8">
       <div className="space-y-2">
         <Link href="/timeline" className="text-sm text-neutral-500 hover:text-white">← Timeline</Link>
-        <h1 className="text-3xl font-serif font-medium">
+        <h1 className="font-serif text-4xl font-light tracking-tight sm:text-5xl">
           #{tag.name} <span className="text-lg font-normal text-neutral-500">{photos.length} photo{photos.length === 1 ? "" : "s"}</span>
         </h1>
       </div>

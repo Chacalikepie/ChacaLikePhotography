@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { getPublicPhotosPage, getPublicYears, type PhotoFilters } from "@/lib/photos/public";
 import { getPublicTags } from "@/lib/tags/queries";
 import { PhotosBrowser, type PhotosView } from "./PhotosBrowser";
+import { Eyebrow } from "@/components/site/Eyebrow";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Favorites · ChacaLikesPhotography" };
+export const metadata: Metadata = { title: "Favorites · ChacaLikePhotography" };
 
 type Search = { tag?: string; year?: string; sort?: string; view?: string };
 
@@ -21,7 +22,10 @@ export default async function PhotosPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-serif font-medium">Favorites</h1>
+      <div>
+        <Eyebrow>The best of the library</Eyebrow>
+        <h1 className="font-serif text-4xl font-light tracking-tight sm:text-5xl">Favorites</h1>
+      </div>
       <PhotosBrowser
         // Remount (reset the loaded list) whenever the filters change.
         key={JSON.stringify(filters)}

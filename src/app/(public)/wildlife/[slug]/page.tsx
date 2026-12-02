@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!data) return {};
   const og = data.plate.sources[Math.min(1, data.plate.sources.length - 1)];
   return {
-    title: `${data.species.commonName} · ChacaLikesPhotography`,
+    title: `${data.species.commonName} · ChacaLikePhotography`,
     description: data.species.blurb?.split(/\n\s*\n/)[0] ?? data.species.scientificName ?? undefined,
     openGraph: og ? { images: [{ url: og.src, width: og.width, height: og.height, alt: data.plate.alt }] } : undefined,
   };

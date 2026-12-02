@@ -5,9 +5,11 @@ import { groupByYearMonth } from "@/lib/photos/group";
 import { getPublicPhotos, getPublicYears } from "@/lib/photos/public";
 import { getPublicTags } from "@/lib/tags/queries";
 import { TagChips } from "@/components/tags/TagChips";
+import { Eyebrow } from "@/components/site/Eyebrow";
+import { CHIP_OFF, CHIP_ON } from "@/components/site/tones";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Timeline · ChacaLikesPhotography" };
+export const metadata: Metadata = { title: "Timeline · ChacaLikePhotography" };
 
 /** Favorites (★ in the admin) by month, one year at a time. */
 export default async function TimelinePage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
@@ -28,9 +30,12 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-baseline gap-4">
-        <h1 className="text-3xl font-serif font-medium">Timeline</h1>
+      <div>
+        <Eyebrow>Every photo, by date</Eyebrow>
+        <div className="flex flex-wrap items-baseline gap-4">
+        <h1 className="font-serif text-4xl font-light tracking-tight sm:text-5xl">Timeline</h1>
         {year && <span className="text-neutral-500">{year}</span>}
+        </div>
       </div>
 
       {years.length > 1 && (
@@ -41,7 +46,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
               href={`/timeline?year=${y.year}`}
               aria-current={y.year === year ? "page" : undefined}
               className={`rounded-full border px-3 py-1 ${
-                y.year === year ? "border-white bg-white text-black" : "border-neutral-800 text-neutral-300 hover:border-neutral-600"
+                y.year === year ? CHIP_ON : CHIP_OFF
               }`}
             >
               {y.year}

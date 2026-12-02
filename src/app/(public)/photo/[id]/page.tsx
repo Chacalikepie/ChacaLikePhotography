@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = photo.title ?? formatTakenDate(photo.takenAt);
   const og = photo.sources[Math.min(1, photo.sources.length - 1)];
   return {
-    title: `${title} · ChacaLikesPhotography`,
+    title: `${title} · ChacaLikePhotography`,
     description: photo.caption ?? undefined,
     openGraph: og ? { images: [{ url: og.src, width: og.width, height: og.height, alt: photo.alt }] } : undefined,
   };

@@ -102,7 +102,7 @@ export function PhotosBrowser({ initialPhotos, total, filters, view, tags, years
               key={v}
               aria-pressed={view === v}
               onClick={() => update({ view: v })}
-              className={`px-3 py-1.5 capitalize ${view === v ? "bg-white text-black" : "text-neutral-400 hover:text-white"}`}
+              className={`px-3 py-1.5 capitalize ${view === v ? "bg-accent text-neutral-950" : "text-neutral-400 hover:text-white"}`}
             >
               {v}
             </button>

@@ -1,4 +1,4 @@
-# ChacaLikesPhotography
+# ChacaLikePhotography
 
 A photography portfolio. You upload photos and they're organized automatically by capture date. You build albums with preset, custom-grid or story layouts, and you can export albums to print-ready PDFs.
 

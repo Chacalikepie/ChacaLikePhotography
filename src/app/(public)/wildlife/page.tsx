@@ -7,6 +7,8 @@ import { getPublicSpeciesCards, type SpeciesCard } from "@/lib/species/queries";
 import { sectionsByFamily } from "@/lib/species/families";
 import { compareAlphabetical, compareTaxonomic, groupBySlug, GROUPS } from "@/lib/species/taxonomy";
 import type { SpeciesGroup } from "@prisma/client";
+import { Eyebrow } from "@/components/site/Eyebrow";
+import { CHIP_OFF, CHIP_ON, SUPPORT_BG, supportAt } from "@/components/site/tones";
 
 type Part = { key: string; label: string | null; species: SpeciesCard[] };
 
@@ -21,7 +23,7 @@ const SPANS = [
 ];
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Wildlife · ChacaLikesPhotography" };
+export const metadata: Metadata = { title: "Wildlife · ChacaLikePhotography" };
 
 type Props = { searchParams: Promise<{ group?: string; sort?: string }> };
 
@@ -61,7 +63,10 @@ export default async function WildlifePage({ searchParams }: Props) {
   return (
     <div className="space-y-8">
       <div className="space-y-3">
-        <h1 className="font-serif text-3xl font-medium">Wildlife</h1>
+        <div>
+          <Eyebrow>Field guide</Eyebrow>
+          <h1 className="font-serif text-4xl font-light tracking-tight sm:text-5xl">Wildlife</h1>
+        </div>
         <Markdown text={intro} className="max-w-prose space-y-3 leading-relaxed text-neutral-300" />
         <p className="text-sm text-neutral-500">{all.length} species photographed</p>
       </div>
@@ -73,6 +78,7 @@ export default async function WildlifePage({ searchParams }: Props) {
               <Chip href={href({ az })} active={!group}>All</Chip>
               {present.map((g) => (
                 <Chip key={g.slug} href={href({ group: g.slug, az })} active={group === g.group}>
+                  <GroupDot slug={g.slug} />
                   {g.label} <span className="opacity-50">{all.filter((s) => s.group === g.group).length}</span>
                 </Chip>
               ))}
@@ -91,9 +97,13 @@ export default async function WildlifePage({ searchParams }: Props) {
         sections.map((section) => (
           <section key={section.key} className="space-y-6">
             {section.label && (
-              <h2 className="border-b border-neutral-800 pb-2 font-serif text-2xl font-medium">
-                {section.label} <span className="text-base font-normal text-neutral-500">{section.count}</span>
-              </h2>
+              <div className="border-b border-neutral-800 pb-2">
+                {/* A short bar in the group's supporting colour. */}
+                <span aria-hidden className={`mb-3 block h-1 w-10 rounded-full ${SUPPORT_BG[groupColour(section.key)]}`} />
+                <h2 className="font-serif text-3xl font-light tracking-tight">
+                  {section.label} <span className="text-base font-normal text-neutral-500">{section.count}</span>
+                </h2>
+              </div>
             )}
             {/* Families share rows: each spans only as many columns as it has species (up to a
                 full row), with the same column widths and gaps as the cards inside it. */}
@@ -146,13 +156,20 @@ function Card({ species: s }: { species: SpeciesCard }) {
   );
 }
 
+/** Each wildlife group's supporting colour, by its place in field-guide order (Birds first). */
+const groupColour = (slug: string) => supportAt(Math.max(0, GROUPS.findIndex((g) => g.slug === slug)));
+
+function GroupDot({ slug }: { slug: string }) {
+  return <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${SUPPORT_BG[groupColour(slug)]}`} />;
+}
+
 function Chip({ href, active, plain, children }: { href: string; active: boolean; plain?: boolean; children: React.ReactNode }) {
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`rounded-full px-3 py-1 ${plain ? "" : "border"} ${
-        active ? "border-white bg-white text-black" : "border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-white"
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 ${plain ? "" : "border"} ${
+        active ? CHIP_ON : CHIP_OFF
       }`}
     >
       {children}

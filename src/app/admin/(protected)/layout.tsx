@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-neutral-800 px-4 py-3 sm:px-6">
-        <Link href="/" className="font-semibold">ChacaLikesPhotography</Link>
+        <Link href="/" className="font-semibold">ChacaLikePhotography</Link>
         <nav className="flex flex-wrap gap-4 text-sm text-neutral-400">
           {nav.map((n) => (
             <Link key={n.href} href={n.href} className="hover:text-white">{n.label}</Link>

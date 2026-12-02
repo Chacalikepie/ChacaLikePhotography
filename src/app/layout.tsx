@@ -13,11 +13,12 @@ const inter = Inter({
 const fraunces = Fraunces({
   variable: "--font-fraunces",
   subsets: ["latin", "latin-ext"],
+  style: ["normal", "italic"],
   axes: ["opsz", "SOFT"],
 });
 
 export const metadata: Metadata = {
-  title: "ChacaLikesPhotography",
+  title: "ChacaLikePhotography",
   description: "Photography portfolio",
 };
 
