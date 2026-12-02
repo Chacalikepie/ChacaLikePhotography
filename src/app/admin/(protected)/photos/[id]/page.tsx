@@ -15,7 +15,7 @@ export default async function AdminPhotoPage({ params }: { params: Promise<{ id:
     where: { id },
     select: {
       ...publicPhotoSelect,
-      isFavorite: true, isPublic: true, takenAtSource: true, originalFilename: true, status: true, lat: true, lng: true,
+      isFavorite: true, onHomepage: true, isPublic: true, takenAtSource: true, originalFilename: true, status: true, lat: true, lng: true,
       blocks: { select: { album: { select: { id: true, title: true } } } },
     },
   });
@@ -62,6 +62,7 @@ export default async function AdminPhotoPage({ params }: { params: Promise<{ id:
               caption: row.caption ?? "",
               alt: row.alt ?? "",
               isFavorite: row.isFavorite,
+              onHomepage: row.onHomepage,
               isPublic: row.isPublic,
               takenAt: row.takenAt.toISOString().slice(0, 16),
               tags: tags.map((t) => t.name),

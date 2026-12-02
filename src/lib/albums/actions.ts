@@ -1,8 +1,10 @@
 "use server";
 
 import { Prisma } from "@prisma/client";
+import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { addPhotoBlocks, allPhotoIds, slugify } from "./blocks";
@@ -193,4 +195,24 @@ export async function getPhotoLocations(photoIds: string[]) {
 export async function loadPickerPhotos(range: { from?: string; to?: string; tag?: string }) {
   await requireAdmin();
   return getPickerPhotos(range);
+}
+
+/**
+ * Lock an album with a password (or unlock it with null). Visitors then need the password to
+ * see it, and its photos stop showing anywhere else on the site. Changing the password signs
+ * out everyone who entered the old one.
+ */
+export async function setAlbumPassword(id: string, password: string | null): Promise<{ locked: boolean }> {
+  await requireAdmin();
+  const pw = password === null ? null : z.string().trim().min(4, "Use at least 4 characters").max(200).parse(password);
+  const album = await db.album.update({
+    where: { id },
+    data: { passwordHash: pw ? await bcrypt.hash(pw, 10) : null },
+    select: { slug: true },
+  });
+  revalidatePath(`/albums/${album.slug}`);
+  revalidatePath("/albums");
+  revalidatePath("/");
+  revalidatePath("/admin/albums");
+  return { locked: !!pw };
 }

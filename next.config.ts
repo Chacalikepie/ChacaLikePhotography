@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // Native/heavy server packages are loaded from node_modules instead of being bundled.
   serverExternalPackages: ["sharp", "playwright", "pdf-lib"],
+  // The Photos page became Favorites.
+  async redirects() {
+    return [{ source: "/photos", destination: "/favorites", permanent: true }];
+  },
   experimental: {
     // Allow large-ish server action payloads (album saves with many blocks).
     serverActions: { bodySizeLimit: "4mb" },

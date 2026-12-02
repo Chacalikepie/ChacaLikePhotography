@@ -14,20 +14,20 @@ import { PageSnap } from "@/components/site/PageSnap";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [hero, albums, favorites] = await Promise.all([
+  const [hero, albums, highlights] = await Promise.all([
     getHeroPhotos(),
     getAlbumCards({ publishedOnly: true }),
-    getPublicPhotos({ favouritesOnly: true }),
+    getPublicPhotos({ scope: "homepage" }),
   ]);
   // No albums yet: show recent photos below the hero instead.
-  const recent = albums.length ? [] : await getPublicPhotos({ take: 30 });
+  const recent = albums.length ? [] : await getPublicPhotos({ scope: "any", take: 30 });
   // Tags for the hero photos' details view (they're public photos, so their tags are too).
   const heroIds = [...new Set([hero.landscape?.id, hero.portrait?.id].filter((x): x is string => !!x))];
   const heroTags = Object.fromEntries(
     await Promise.all(heroIds.map(async (id) => [id, (await getPhotoTags(id)).map((t) => t.name)] as const)),
   );
 
-  if (!hero.landscape && !albums.length && !favorites.length) {
+  if (!hero.landscape && !albums.length && !highlights.length) {
     return (
       <div className="py-32 text-center">
         <h1 className="text-4xl font-serif font-medium">ChacaLikesPhotography</h1>
@@ -41,21 +41,24 @@ export default async function Home() {
       {/* Scrolling snaps from the photo to each section below. */}
       <PageSnap />
       {hero.landscape && hero.portrait && (
-        <Hero landscape={hero.landscape} portrait={hero.portrait} tags={heroTags} next={favorites.length ? "#favorites" : "#albums"} />
+        <Hero landscape={hero.landscape} portrait={hero.portrait} tags={heroTags} next={highlights.length ? "#highlights" : "#albums"} />
       )}
 
-      {/* Every photo marked as a favourite (★ in the admin library), newest first, in justified rows. */}
-      {favorites.length > 0 && (
-        <section id="favorites" className="snap-start scroll-mt-28 space-y-6">
-          <h2 className="text-2xl font-serif font-medium">Favorites</h2>
-          <Gallery sections={[{ key: "favorites", photos: favorites }]} rowHeight={260} gap={6} />
+      {/* Photos marked "Home" in the admin library, newest first, in justified rows. */}
+      {highlights.length > 0 && (
+        <section id="highlights" className="snap-start scroll-mt-28 space-y-6">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-2xl font-serif font-medium">Highlights</h2>
+            <Link href="/favorites" className="text-sm text-neutral-400 hover:text-white">All favorites →</Link>
+          </div>
+          <Gallery sections={[{ key: "highlights", photos: highlights }]} rowHeight={260} gap={6} />
         </section>
       )}
 
       <section id="albums" className="snap-start scroll-mt-28 space-y-6">
         <div className="flex items-baseline justify-between">
           <h2 className="text-2xl font-serif font-medium">{albums.length ? "Albums" : "Recent photos"}</h2>
-          <Link href="/photos" className="text-sm text-neutral-400 hover:text-white">All photos →</Link>
+          {!highlights.length && <Link href="/favorites" className="text-sm text-neutral-400 hover:text-white">Favorites →</Link>}
         </div>
         {albums.length ? <AlbumMasonry albums={albums} /> : <PhotoMasonry photos={recent} />}
       </section>
@@ -97,7 +100,7 @@ function Hero({
       ))}
       <a
         href={next}
-        aria-label={next === "#favorites" ? "Scroll to favorites" : "Scroll to albums"}
+        aria-label={next === "#highlights" ? "Scroll to highlights" : "Scroll to albums"}
         className="absolute bottom-5 left-1/2 -translate-x-1/2 animate-bounce rounded-full p-2 text-2xl text-white/80 hover:text-white"
       >
         ↓

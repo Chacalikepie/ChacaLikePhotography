@@ -13,6 +13,7 @@ const libraryPhoto = {
   height: true,
   placeholder: true,
   isFavorite: true,
+  onHomepage: true,
   isPublic: true,
   tags: { select: { tag: { select: { name: true } } } },
   variants: { where: { size: "thumb", format: "webp" }, select: { key: true } },

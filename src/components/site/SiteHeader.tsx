@@ -7,7 +7,7 @@ import { ThemeToggle } from "./ThemeToggle";
 
 const nav = [
   { href: "/", label: "Home" },
-  { href: "/photos", label: "Photos" },
+  { href: "/favorites", label: "Favorites" },
   { href: "/albums", label: "Albums" },
   { href: "/timeline", label: "Timeline" },
 ];

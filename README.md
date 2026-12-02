@@ -9,12 +9,14 @@ A photography portfolio. You upload photos and they're organized automatically b
 - **Upload:** drag and drop. Files go straight from the browser to storage, and duplicates are detected.
 - **Automatic date organization:** the capture date comes from EXIF, or the file date if there's no EXIF date. Times are kept as local time where the photo was taken. You can fix dates by hand.
 - **Processing:** photos are turned upright and resized to 400 / 1200 / 2400 px (WebP, plus AVIF for 2400), with a blurred preview. Camera, lens and settings are extracted.
-- **Library:** grouped by year and month. Select photos to favourite, hide, tag, add to an album or delete them. Shift-click selects a range, here and in the album photo picker.
-- **Tags:** tag photos on their page or many at once from the library. Filter the library and the album photo picker by tag, and rename, merge or delete tags under Admin → Tags. Visitors get a page per tag (`/tags/street`) and tag filters on the timeline, but only for tags on public photos.
+- **Library:** grouped by year and month. Select photos to favourite (★), put on the home page (⌂), hide, tag, add to an album or delete them. Shift-click selects a range, here and in the album photo picker.
+- **Tags:** tag photos on their page or many at once from the library. Filter the library and the album photo picker by tag, and rename, merge or delete tags under Admin → Tags. Visitors get a page per tag (`/tags/street`) and tag filters on the timeline, but only for tags on favorites.
 - **Public site:**
-  - Home: a random photo fills the screen (portrait on phones, landscape elsewhere), then a Favorites section in justified rows (every photo you starred in the library; hidden until you have some), then your albums in masonry. Scrolling snaps from the photo to each section.
-  - Photos: every public photo in masonry (or rows), filterable by tag, year and favourites, with newest/oldest order. More load as you scroll, and filters live in the URL so views can be shared.
-  - Albums, timeline, tag pages, photo pages, lightbox.
+  - **Which photos show where:** outside albums the site only shows favorites (★) and home page photos (⌂). Every other photo is seen only inside its album.
+  - Home: a random favorite or home page photo fills the screen (portrait on phones, landscape elsewhere), then Highlights in justified rows (photos marked ⌂ Home in the library; hidden until you have some), then your albums in masonry. Scrolling snaps from the photo to each section.
+  - Favorites (`/favorites`, formerly Photos): every starred photo in masonry (or rows), filterable by tag and year, with newest/oldest order. More load as you scroll, and filters live in the URL so views can be shared.
+  - Timeline and tag pages show favorites. Albums, photo pages, lightbox.
+  - **Password-protected albums:** in the album editor, **Password** locks an album. It stays on the Albums page with a lock and no cover photo; visitors enter the password once (remembered for 30 days in that browser). Its photos never show anywhere else on the site, even if starred. Changing the password locks out everyone who used the old one. The resized images themselves are at long random addresses that only appear once the password is entered, but someone who has the password could copy an image's direct address and share it.
 - **Light and dark mode:** a toggle in the site and admin headers. It follows the device setting until you pick one, and remembers your choice. Story book pages keep their own paper colour, and PDFs are unaffected.
 - **Albums:** six layouts that all share the same content, so switching layouts loses nothing:
   - Justified rows, Masonry, Slideshow, Full bleed

@@ -18,13 +18,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return tag ? { title: `#${tag.name} · ChacaLikesPhotography` } : {};
 }
 
-/** Every public photo with this tag, grouped by month. */
+/** Every favorite with this tag, grouped by month. */
 export default async function TagPage({ params }: Props) {
   const slug = decode((await params).slug);
   const tag = await getTagBySlug(slug);
   if (!tag) notFound();
   const [photos, tags] = await Promise.all([getPublicPhotos({ tag: slug }), getPublicTags()]);
-  // A tag that's only on hidden photos doesn't exist as far as visitors are concerned.
+  // A tag that's on no favorites doesn't exist as far as visitors are concerned.
   if (!photos.length) notFound();
 
   const sections: GallerySection[] = groupByYearMonth(photos).flatMap((y) =>

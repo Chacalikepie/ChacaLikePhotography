@@ -7,7 +7,7 @@ import { setPhotoTags } from "@/lib/tags/actions";
 import { TagInput, type TagSuggestion } from "@/components/tags/TagInput";
 
 type Values = {
-  title: string; caption: string; alt: string; isFavorite: boolean; isPublic: boolean; takenAt: string; tags: string[];
+  title: string; caption: string; alt: string; isFavorite: boolean; onHomepage: boolean; isPublic: boolean; takenAt: string; tags: string[];
 };
 
 export function PhotoDetailsForm({ id, initial, tagSuggestions }: { id: string; initial: Values; tagSuggestions: TagSuggestion[] }) {
@@ -58,6 +58,9 @@ export function PhotoDetailsForm({ id, initial, tagSuggestions }: { id: string; 
       <div className="flex gap-6">
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={v.isFavorite} onChange={(e) => set({ isFavorite: e.target.checked })} /> Favourite
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={v.onHomepage} onChange={(e) => set({ onHomepage: e.target.checked })} /> On home page
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={v.isPublic} onChange={(e) => set({ isPublic: e.target.checked })} /> Show on public site

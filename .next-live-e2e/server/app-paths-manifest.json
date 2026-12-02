@@ -1,0 +1,6 @@
+{
+  "/(public)/favorites/page": "app/(public)/favorites/page.js",
+  "/(public)/albums/page": "app/(public)/albums/page.js",
+  "/(public)/albums/[slug]/page": "app/(public)/albums/[slug]/page.js",
+  "/(public)/photo/[id]/page": "app/(public)/photo/[id]/page.js"
+}

@@ -11,13 +11,14 @@ const ids = z.array(z.string().min(1)).min(1).max(5_000);
 function revalidatePhotos() {
   revalidatePath("/admin/library");
   revalidatePath("/timeline");
+  revalidatePath("/favorites");
   revalidatePath("/");
 }
 
 /** Bulk flags from the library toolbar. */
-export async function setPhotoFlags(photoIds: string[], flags: { isFavorite?: boolean; isPublic?: boolean }) {
+export async function setPhotoFlags(photoIds: string[], flags: { isFavorite?: boolean; onHomepage?: boolean; isPublic?: boolean }) {
   await requireAdmin();
-  const data = z.object({ isFavorite: z.boolean().optional(), isPublic: z.boolean().optional() }).parse(flags);
+  const data = z.object({ isFavorite: z.boolean().optional(), onHomepage: z.boolean().optional(), isPublic: z.boolean().optional() }).parse(flags);
   await db.photo.updateMany({ where: { id: { in: ids.parse(photoIds) } }, data });
   revalidatePhotos();
 }
@@ -27,6 +28,7 @@ const detailsSchema = z.object({
   caption: z.string().max(2_000),
   alt: z.string().max(500),
   isFavorite: z.boolean(),
+  onHomepage: z.boolean(),
   isPublic: z.boolean(),
   // YYYY-MM-DDTHH:mm wall-clock time, or null to leave the date alone.
   takenAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).nullable(),
@@ -43,6 +45,7 @@ export async function updatePhotoDetails(id: string, input: z.infer<typeof detai
       caption: empty(d.caption),
       alt: empty(d.alt),
       isFavorite: d.isFavorite,
+      onHomepage: d.onHomepage,
       isPublic: d.isPublic,
       ...(d.takenAt ? { takenAt: new Date(`${d.takenAt}:00.000Z`), takenAtSource: "MANUAL" as const } : {}),
     },

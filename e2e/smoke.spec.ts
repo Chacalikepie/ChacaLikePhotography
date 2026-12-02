@@ -98,6 +98,9 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await page.getByLabel("Add a tag").press("Enter");
   await page.getByRole("button", { name: "Add to 4 photos" }).click();
   await expect(page.getByText("Tagged 4 photos")).toBeVisible();
+  // Star them too: only favorites show outside albums (Favorites, Timeline, tag pages).
+  await page.getByRole("button", { name: "★ Favourite" }).click();
+  await expect(page.getByText("Marked as favourites")).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
   await page.getByRole("navigation", { name: "Filter by tag" }).getByRole("link", { name: new RegExp(BEACH_TAG) }).click();
   await expect(page.getByText(`4 photos tagged ${BEACH_TAG}`)).toBeVisible();
@@ -113,6 +116,7 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await page.getByLabel("Add a tag").fill(HARBOUR_TAG);
   await page.getByLabel("Add a tag").press("Enter");
   await expect(page.getByRole("button", { name: `Remove tag ${HARBOUR_TAG}` })).toBeVisible();
+  await page.getByLabel("Favourite", { exact: true }).check();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await expect(page.getByText("date from set by hand")).toBeVisible();
@@ -236,7 +240,7 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await pub.goto("/timeline?year=2001");
   await expect(pub.getByRole("navigation", { name: "Tags" }).getByRole("link", { name: new RegExp(BEACH_TAG) })).toBeVisible();
 
-  // Home: full-screen random photo, bigger header with a Photos tab, albums below.
+  // Home: full-screen random photo, albums below.
   await pub.goto("/");
   await expect(pub.locator("main section picture img")).toBeVisible();
   const heroBox = await pub.locator("main section").first().boundingBox();
@@ -250,9 +254,9 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await expect(pub.getByRole("heading", { name: "Albums" })).toBeAttached();
   await expect(pub.getByRole("link", { name: new RegExp(ALBUM_TITLE) })).toBeAttached();
 
-  // Photos page: filterable, masonry by default.
-  await pub.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Photos" }).click();
-  await expect(pub).toHaveURL(/\/photos$/);
+  // Favorites page (was Photos): filterable, masonry by default.
+  await pub.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Favorites" }).click();
+  await expect(pub).toHaveURL(/\/favorites$/);
   await pub.getByLabel("Tag").selectOption(BEACH_TAG);
   await expect(pub).toHaveURL(new RegExp(`tag=${BEACH_TAG}`));
   await expect(pub.getByText("4 photos", { exact: true })).toBeVisible();
@@ -261,26 +265,27 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await pub.getByRole("button", { name: "rows" }).click();
   await expect(pub).toHaveURL(/view=rows/);
   await expect(pub.locator("main a[href^='/photo/'] img")).toHaveCount(4);
-  await pub.getByRole("button", { name: "★ Favourites" }).click();
-  await expect(pub.getByText("No photos match these filters.")).toBeVisible(); // none of ours are favourites
+  // The old address still works.
+  await pub.goto("/photos");
+  await expect(pub).toHaveURL(/\/favorites$/);
 
-  // Favourite a beach photo in the admin: it shows up in the home page's Favorites section.
+  // Put a beach photo on the home page from the admin: it shows in the home page's Highlights.
   await page.goto(`/admin/library?tag=${BEACH_TAG}`);
   const favHref = await page.locator("a[href^='/admin/photos/']").first().getAttribute("href");
   const favId = favHref!.split("/").pop()!;
   await page.getByRole("button", { name: "Select", exact: true }).click();
   await page.locator("button.aspect-square").first().click();
-  await page.getByRole("button", { name: "★ Favourite" }).click();
-  await expect(page.getByText("Marked as favourites")).toBeVisible();
+  await page.getByRole("button", { name: "⌂ Home" }).click();
+  await expect(page.getByText("Added to the home page")).toBeVisible();
   await pub.goto("/");
-  const favorites = pub.locator("section#favorites");
-  await expect(favorites.getByRole("heading", { name: "Favorites" })).toBeVisible();
-  await expect(favorites.locator(`a[href='/photo/${favId}']`)).toBeVisible();
-  // Favorites come before the albums, and the page snaps section to section.
-  const favTop = (await favorites.boundingBox())!.y;
+  const highlights = pub.locator("section#highlights");
+  await expect(highlights.getByRole("heading", { name: "Highlights" })).toBeVisible();
+  await expect(highlights.locator(`a[href='/photo/${favId}']`)).toBeVisible();
+  // Highlights come before the albums, and the page snaps section to section.
+  const favTop = (await highlights.boundingBox())!.y;
   const albumsTop = (await pub.locator("section#albums").boundingBox())!.y;
   expect(favTop).toBeLessThan(albumsTop);
-  await expect(pub.getByRole("link", { name: "Scroll to favorites" })).toHaveAttribute("href", "#favorites");
+  await expect(pub.getByRole("link", { name: "Scroll to highlights" })).toHaveAttribute("href", "#highlights");
   expect(await pub.evaluate(() => document.documentElement.style.scrollSnapType)).toBe("y mandatory");
 
   // A tag that's only on hidden photos disappears from the public site.
@@ -301,6 +306,47 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await expect(pub.getByText("July 2001")).toBeVisible();
   // GPS never reaches public HTML.
   expect(await pub.content()).not.toMatch(/"lat"|"lng"/);
+
+  // Lock the album with a password.
+  await page.getByRole("button", { name: "Password", exact: true }).click();
+  await page.getByLabel("Album password").fill("seaside");
+  await page.getByRole("button", { name: "Lock album" }).click();
+  await expect(page.getByRole("button", { name: "🔒 Password on" })).toBeVisible();
+  // A new visitor gets a password prompt, and nothing of the album's photos.
+  const stranger = await (await browser.newContext()).newPage();
+  await stranger.goto(viewHref!);
+  await expect(stranger.getByText("This album is private.")).toBeVisible();
+  expect(await stranger.content()).not.toContain(favId);
+  // On the Albums page it has a lock and no cover photo.
+  await stranger.goto("/albums");
+  const lockedCard = stranger.getByRole("link", { name: new RegExp(ALBUM_TITLE) });
+  await expect(lockedCard).toContainText("(password protected)");
+  await expect(lockedCard.locator("img")).toHaveCount(0);
+  // Its photos are gone from everywhere else, though they're favorites and on the home page.
+  expect((await stranger.goto(`/photo/${favId}`))?.status()).toBe(404);
+  expect((await stranger.goto(`/tags/${BEACH_TAG}`))?.status()).toBe(404);
+  await stranger.goto(`/favorites?tag=${BEACH_TAG}`);
+  await expect(stranger.getByText("No favorites match these filters.")).toBeVisible();
+  await stranger.goto("/");
+  await expect(stranger.locator(`a[href='/photo/${favId}']`)).toHaveCount(0);
+  // The wrong password is refused; the right one opens the album (and remembers it).
+  await stranger.goto(viewHref!);
+  await stranger.getByLabel("Password").fill("wrong");
+  await stranger.getByRole("button", { name: "View album" }).click();
+  await expect(stranger.getByText("That password isn't right.")).toBeVisible();
+  await stranger.getByLabel("Password").fill("seaside");
+  await stranger.getByRole("button", { name: "View album" }).click();
+  await expect(stranger.getByText("1 / 7")).toBeVisible();
+  await stranger.reload();
+  await expect(stranger.getByText("1 / 7")).toBeVisible();
+  // Changing the password shuts out everyone who used the old one.
+  await page.getByRole("button", { name: "🔒 Password on" }).click();
+  await page.getByLabel("Album password").fill("harbour");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByLabel("Album password")).toHaveCount(0);
+  await stranger.reload();
+  await expect(stranger.getByText("This album is private.")).toBeVisible();
+  await stranger.context().close();
   await visitor.close();
 
   // --- PDF export -----------------------------------------------------------------------

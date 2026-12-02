@@ -9,6 +9,7 @@ import { TagChips } from "@/components/tags/TagChips";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Timeline · ChacaLikesPhotography" };
 
+/** Favorites (★ in the admin) by month, one year at a time. */
 export default async function TimelinePage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
   const [years, tags] = await Promise.all([getPublicYears(), getPublicTags()]);
   const { year: yearParam } = await searchParams;
@@ -54,7 +55,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
       {sections.length ? (
         <Gallery sections={sections} />
       ) : (
-        <p className="py-16 text-center text-neutral-500">No photos yet.</p>
+        <p className="py-16 text-center text-neutral-500">No favorites yet.</p>
       )}
     </div>
   );

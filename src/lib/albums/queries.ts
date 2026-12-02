@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { publicPhotoSelect, publicWhere, toPublicPhoto } from "@/lib/photos/public";
 import type { PublicPhoto } from "@/lib/photos/types";
 import { allPhotoIds, photoIdsInOrder } from "./blocks";
+import { canViewAlbum } from "./lock";
 import type { AlbumBlock, AlbumState, BlockData, LayoutOptions, PhotoMap } from "./types";
 
 const toDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -50,14 +51,20 @@ export async function getAlbumForEditor(id: string) {
   if (!album) return null;
   const state = toAlbumState(album);
   const ids = [...allPhotoIds(state.blocks), ...(state.coverPhotoId ? [state.coverPhotoId] : [])];
-  return { id: album.id, state, photos: await photoMap(ids, { status: "READY" }) };
+  return { id: album.id, state, locked: !!album.passwordHash, photos: await photoMap(ids, { status: "READY" }) };
 }
 
-/** Published album for the public site. Hidden photos are dropped. */
+/**
+ * Published album for the public site. Hidden photos are dropped. A locked album the visitor
+ * hasn't entered the password for comes back as just its title: no photos, no blocks.
+ */
 export async function getPublishedAlbum(slug: string) {
   const album = await db.album.findFirst({ where: { slug, isPublished: true }, include: orderedBlocks });
   if (!album) return null;
-  return withPublicPhotos(album);
+  if (!(await canViewAlbum(album))) {
+    return { locked: true as const, id: album.id, slug: album.slug, title: album.title };
+  }
+  return { locked: false as const, ...(await withPublicPhotos(album)) };
 }
 
 /** Any album (published or not), as the public site would show it. Used by the print route. */
@@ -87,6 +94,8 @@ export type AlbumCard = {
   startDate: string | null;
   endDate: string | null;
   isPublished: boolean;
+  /** Password-protected; on the public site its cover isn't shown. */
+  locked: boolean;
   photoCount: number;
   cover: PublicPhoto | null;
 };
@@ -102,8 +111,12 @@ export async function getAlbumCards(opts: { publishedOnly: boolean; take?: numbe
     },
   });
 
-  // Look up one candidate cover per album in a single query.
-  const candidates = albums.map((a) => a.coverPhotoId ?? photoIdsInOrder(a.blocks.map(toAlbumBlock))[0]).filter(Boolean) as string[];
+  // Look up one candidate cover per album in a single query (none for locked albums in public).
+  const hideCover = (a: (typeof albums)[number]) => opts.publishedOnly && !!a.passwordHash;
+  const candidates = albums
+    .filter((a) => !hideCover(a))
+    .map((a) => a.coverPhotoId ?? photoIdsInOrder(a.blocks.map(toAlbumBlock))[0])
+    .filter(Boolean) as string[];
   const photos = await photoMap(candidates, opts.publishedOnly ? publicWhere : { status: "READY" });
 
   return albums.map((a) => {
@@ -116,8 +129,9 @@ export async function getAlbumCards(opts: { publishedOnly: boolean; take?: numbe
       startDate: toDay(a.startDate),
       endDate: toDay(a.endDate),
       isPublished: a.isPublished,
+      locked: !!a.passwordHash,
       photoCount: photoIdsInOrder(blocks).length,
-      cover: coverOf({ coverPhotoId: a.coverPhotoId, blocks }, photos),
+      cover: hideCover(a) ? null : coverOf({ coverPhotoId: a.coverPhotoId, blocks }, photos),
     };
   });
 }

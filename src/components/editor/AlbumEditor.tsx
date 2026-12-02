@@ -8,6 +8,7 @@ import { LAYOUT_INFO, LAYOUT_TYPES, type AlbumBlock, type AlbumState, type Layou
 import type { PublicPhoto } from "@/lib/photos/types";
 import { AlbumHeader } from "@/components/layouts/AlbumHeader";
 import { LayoutRenderer } from "@/components/layouts/LayoutRenderer";
+import { AlbumPassword } from "./AlbumPassword";
 import { ExportDialog } from "./ExportDialog";
 import { GridEditor } from "./GridEditor";
 import { PhotoPicker } from "./PhotoPicker";
@@ -18,11 +19,12 @@ import { useAutosave, type SaveStatus } from "./useAutosave";
 type Tab = "arrange" | "details" | "preview";
 
 export function AlbumEditor({
-  albumId, initialState, initialPhotos,
+  albumId, initialState, initialPhotos, initialLocked,
 }: {
   albumId: string;
   initialState: AlbumState;
   initialPhotos: PhotoMap;
+  initialLocked: boolean;
 }) {
   const [state, setState] = useState(initialState);
   const [photos, setPhotos] = useState(initialPhotos);
@@ -77,6 +79,7 @@ export function AlbumEditor({
           <input type="checkbox" checked={state.isPublished} onChange={(e) => patch({ isPublished: e.target.checked })} />
           Published
         </label>
+        <AlbumPassword albumId={albumId} initialLocked={initialLocked} />
         {state.isPublished && (
           <Link href={`/albums/${state.slug}`} target="_blank" className="text-sm text-neutral-400 underline hover:text-white">View</Link>
         )}

@@ -3,15 +3,14 @@
 import { z } from "zod";
 import { getPublicPhotosPage, PHOTO_PAGE_SIZE } from "./public";
 
-// Public (no login): only ever returns public, processed photos.
+// Public (no login): only ever returns public, processed favorites.
 const filtersSchema = z.object({
   tag: z.string().max(100).optional(),
   year: z.number().int().min(1800).max(3000).optional(),
-  favourites: z.boolean().optional(),
   sort: z.enum(["newest", "oldest"]).optional(),
 });
 
-/** Next page of photos for the Photos page's infinite scroll. */
+/** Next page of photos for the Favorites page's infinite scroll. */
 export async function loadMorePublicPhotos(filters: z.infer<typeof filtersSchema>, offset: number) {
   const f = filtersSchema.parse(filters);
   const o = z.number().int().min(0).max(1_000_000).parse(offset);

@@ -35,7 +35,6 @@ export function PhotosBrowser({ initialPhotos, total, filters, view, tags, years
     const q = new URLSearchParams();
     if (next.tag) q.set("tag", next.tag);
     if (next.year) q.set("year", String(next.year));
-    if (next.favourites) q.set("fav", "1");
     if (next.sort === "oldest") q.set("sort", "oldest");
     if (next.view === "rows") q.set("view", "rows");
     const s = q.toString();
@@ -67,7 +66,7 @@ export function PhotosBrowser({ initialPhotos, total, filters, view, tags, years
     return () => io.disconnect();
   }, [hasMore, error, loading, filters, photos.length]);
 
-  const filtered = !!(filters.tag || filters.year || filters.favourites);
+  const filtered = !!(filters.tag || filters.year);
   const select = "rounded-full border border-neutral-800 bg-neutral-950 px-3 py-1.5 text-sm hover:border-neutral-600";
 
   return (
@@ -86,19 +85,12 @@ export function PhotosBrowser({ initialPhotos, total, filters, view, tags, years
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         )}
-        <button
-          aria-pressed={!!filters.favourites}
-          onClick={() => update({ favourites: !filters.favourites || undefined })}
-          className={`${select} ${filters.favourites ? "border-white bg-white text-black hover:border-white" : ""}`}
-        >
-          ★ Favourites
-        </button>
         <select aria-label="Sort" value={filters.sort ?? "newest"} onChange={(e) => update({ sort: e.target.value as PhotoFilters["sort"] })} className={select}>
           <option value="newest">Newest first</option>
           <option value="oldest">Oldest first</option>
         </select>
         {filtered && (
-          <button onClick={() => update({ tag: undefined, year: undefined, favourites: undefined })} className="px-2 text-sm text-neutral-400 underline hover:text-white">
+          <button onClick={() => update({ tag: undefined, year: undefined })} className="px-2 text-sm text-neutral-400 underline hover:text-white">
             Clear filters
           </button>
         )}
@@ -120,7 +112,7 @@ export function PhotosBrowser({ initialPhotos, total, filters, view, tags, years
 
       {/* Photos */}
       {photos.length === 0 ? (
-        <p className="py-16 text-center text-neutral-500">No photos match these filters.</p>
+        <p className="py-16 text-center text-neutral-500">{filtered ? "No favorites match these filters." : "No favorites yet."}</p>
       ) : view === "rows" ? (
         <Gallery sections={[{ key: "all", photos }]} />
       ) : (

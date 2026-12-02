@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { publicWhere } from "@/lib/photos/public";
+import { scopeWhere } from "@/lib/photos/public";
 
 export type TagCount = { id: string; name: string; slug: string; count: number };
 
@@ -13,13 +13,14 @@ export async function getAllTags(): Promise<TagCount[]> {
 }
 
 /**
- * Tags visitors can see: only tags on at least one public, processed photo, counting only
- * those photos. A tag used only on hidden photos never appears on the site.
+ * Tags visitors can see: only tags on at least one favorite (tag pages show favorites),
+ * counting only those. A tag used only on other photos never appears on the site.
  */
 export async function getPublicTags(): Promise<TagCount[]> {
+  const favorites = await scopeWhere("favorites");
   const tags = await db.tag.findMany({
-    where: { photos: { some: { photo: publicWhere } } },
-    select: { id: true, name: true, slug: true, _count: { select: { photos: { where: { photo: publicWhere } } } } },
+    where: { photos: { some: { photo: favorites } } },
+    select: { id: true, name: true, slug: true, _count: { select: { photos: { where: { photo: favorites } } } } },
     orderBy: { name: "asc" },
   });
   return tags.map((t) => ({ id: t.id, name: t.name, slug: t.slug, count: t._count.photos }));

@@ -4,17 +4,16 @@ import { getPublicTags } from "@/lib/tags/queries";
 import { PhotosBrowser, type PhotosView } from "./PhotosBrowser";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Photos · ChacaLikesPhotography" };
+export const metadata: Metadata = { title: "Favorites · ChacaLikesPhotography" };
 
-type Search = { tag?: string; year?: string; fav?: string; sort?: string; view?: string };
+type Search = { tag?: string; year?: string; sort?: string; view?: string };
 
-/** Every public photo, filterable; masonry by default. Filters live in the URL. */
+/** Every favorite (★ in the admin), filterable; masonry by default. Filters live in the URL. */
 export default async function PhotosPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const filters: PhotoFilters = {
     tag: sp.tag || undefined,
     year: Number(sp.year) || undefined,
-    favourites: sp.fav === "1" || undefined,
     sort: sp.sort === "oldest" ? "oldest" : "newest",
   };
   const view: PhotosView = sp.view === "rows" ? "rows" : "masonry";
@@ -22,7 +21,7 @@ export default async function PhotosPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-serif font-medium">Photos</h1>
+      <h1 className="text-3xl font-serif font-medium">Favorites</h1>
       <PhotosBrowser
         // Remount (reset the loaded list) whenever the filters change.
         key={JSON.stringify(filters)}

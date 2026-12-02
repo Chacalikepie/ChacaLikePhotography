@@ -38,6 +38,7 @@ export default async function AdminAlbumsPage() {
                   {[`${a.photoCount} photos`, a.location, formatDateRange(a.startDate, a.endDate)].filter(Boolean).join(" · ")}
                 </p>
               </div>
+              {a.locked && <span className="rounded-full bg-amber-950 px-2 py-0.5 text-xs text-amber-300">🔒 Password</span>}
               <span className={`rounded-full px-2 py-0.5 text-xs ${a.isPublished ? "bg-emerald-950 text-emerald-300" : "bg-neutral-800 text-neutral-400"}`}>
                 {a.isPublished ? "Published" : "Draft"}
               </span>

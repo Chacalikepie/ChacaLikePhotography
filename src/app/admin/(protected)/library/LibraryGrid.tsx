@@ -86,6 +86,8 @@ export function LibraryGrid({
             <span className="mr-2 hidden text-xs text-neutral-500 lg:inline">Shift-click to select a range</span>
             <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isFavorite: true }), "Marked as favourites")}>★ Favourite</ToolbarButton>
             <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isFavorite: false }))}>☆ Unfavourite</ToolbarButton>
+            <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { onHomepage: true }), "Added to the home page")}>⌂ Home</ToolbarButton>
+            <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { onHomepage: false }), "Removed from the home page")}>Off home</ToolbarButton>
             <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isPublic: false }), "Hidden from the public site")}>Hide</ToolbarButton>
             <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isPublic: true }), "Shown on the public site")}>Show</ToolbarButton>
             <select
@@ -236,7 +238,8 @@ function Tile({
         </div>
       )}
       <div className="absolute left-1 top-1 flex gap-1 text-[11px]">
-        {photo.isFavorite && <span className="rounded bg-black/70 px-1 text-amber-300">★</span>}
+        {photo.isFavorite && <span className="rounded bg-black/70 px-1 text-amber-300" title="Favorite: on the Favorites page">★</span>}
+        {photo.onHomepage && <span className="rounded bg-black/70 px-1 text-sky-300" title="On the home page">⌂</span>}
         {!photo.isPublic && <span className="rounded bg-black/70 px-1 text-neutral-300">Hidden</span>}
       </div>
       <span className="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-gradient-to-t from-black/80 to-transparent px-2 pb-1 pt-4 text-[11px] text-neutral-200 opacity-0 transition group-hover:opacity-100">

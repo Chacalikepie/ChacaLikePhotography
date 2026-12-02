@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LayoutRenderer } from "@/components/layouts/LayoutRenderer";
 import { AlbumHeader } from "@/components/layouts/AlbumHeader";
+import { AlbumUnlock } from "@/components/site/AlbumUnlock";
 import { getPublishedAlbum } from "@/lib/albums/queries";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const album = await getPublishedAlbum((await params).slug);
   if (!album) return {};
+  if (album.locked) return { title: `${album.title} · ChacaLikesPhotography`, robots: { index: false } };
   const og = album.cover?.sources[Math.min(1, album.cover.sources.length - 1)];
   return {
     title: `${album.state.title} · ChacaLikesPhotography`,
@@ -22,6 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function AlbumPage({ params }: Props) {
   const album = await getPublishedAlbum((await params).slug);
   if (!album) notFound();
+  if (album.locked) return <AlbumUnlock slug={album.slug} title={album.title} />;
 
   // Story albums are books: the cover page carries the title, so no separate header.
   if (album.state.layoutType === "STORY") return <LayoutRenderer album={album.state} photos={album.photos} />;

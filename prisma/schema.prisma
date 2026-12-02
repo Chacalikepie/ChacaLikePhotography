@@ -76,7 +76,8 @@ model Photo {
   caption     String?
   alt         String?
   placeholder String? // tiny base64 data URI
-  isFavorite  Boolean @default(false)
+  isFavorite  Boolean @default(false) // shown on the Favorites page, Timeline and tag pages
+  onHomepage  Boolean @default(false) // shown in the home page's Highlights
   isPublic    Boolean @default(true)
 
   status    PhotoStatus @default(PENDING)
@@ -119,6 +120,8 @@ model Album {
   layoutType    LayoutType @default(JUSTIFIED)
   layoutOptions Json       @default("{}")
   isPublished   Boolean    @default(false)
+  // bcrypt hash; set = visitors need the password, and its photos never show outside it.
+  passwordHash  String?
   order         Int        @default(0)
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
