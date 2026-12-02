@@ -15,7 +15,8 @@
 
 # next.js
 /.next/
-/.next-live/
+# other build folders, e.g. .next-live (npm run admin)
+/.next-*/
 /out/
 
 # production
