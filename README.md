@@ -97,7 +97,7 @@ The public site runs on Vercel's free Hobby plan. The admin (uploading, resizing
    No storage keys, `AUTH_SECRET` or admin password go to Vercel. Every push to `main` redeploys automatically.
 
 ### Day to day
-Live site: https://chacalikesphotography.vercel.app
+Live site: https://chacalikephotography.vercel.app
 
 - **Edit the live site:** `docker compose up -d`, then `npm run admin`, then sign in at http://localhost:3001/admin. Uploads, edits, favourites and publishing show on the site immediately.
 - **Deploy code changes:** push to `main` on GitHub. Vercel rebuilds and redeploys on its own.
@@ -111,4 +111,4 @@ Live site: https://chacalikesphotography.vercel.app
   - Restart `npm run admin` after editing `.env.live` (`notepad .env.live` opens it).
 
 ### Other hosting
-The Dockerfile and `fly.toml` still run the all-in-one app (admin included) on a server such as Fly.io. Set the `S3_*` variables to R2 and leave `PUBLIC_S3_*` unset to keep everything in one bucket.
+The Dockerfile still runs the all-in-one app (admin included) on any server that runs Docker; run `prisma migrate deploy` before starting it. Set the `S3_*` variables to R2 and leave `PUBLIC_S3_*` unset to keep everything in one bucket.

@@ -1,5 +1,5 @@
 // Usage: npm run hash-password -- "your-password"
-// Paste the output into ADMIN_PASSWORD_HASH in .env (or `fly secrets set`).
+// Paste the output into ADMIN_PASSWORD_HASH in .env.
 //
 // The bcrypt hash is printed base64-encoded because a raw hash ($2a$12$…) gets mangled by
 // Next.js's .env loader, which expands anything starting with $ as a variable.

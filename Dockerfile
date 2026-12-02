@@ -25,7 +25,7 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
-# Prisma CLI for `prisma migrate deploy` (Fly runs it as the release command).
+# Prisma CLI for `prisma migrate deploy` (run it before starting the server).
 RUN npm install -g prisma@6.19.3
 
 COPY --from=build --chown=pwuser:pwuser /app/.next/standalone ./
