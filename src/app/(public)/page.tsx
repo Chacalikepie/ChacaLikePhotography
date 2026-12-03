@@ -6,27 +6,31 @@ import { getAlbumCards } from "@/lib/albums/queries";
 import { formatTakenDate } from "@/lib/photos/format";
 import { getHeroPhotos, getPublicPhotos } from "@/lib/photos/public";
 import type { PublicPhoto } from "@/lib/photos/types";
-import { getPhotoTags } from "@/lib/tags/queries";
+import { getTagNamesFor } from "@/lib/tags/queries";
 import { HeroPhoto } from "@/components/site/HeroPhoto";
 import { PageSnap } from "@/components/site/PageSnap";
 import { Eyebrow } from "@/components/site/Eyebrow";
+import { Markdown } from "@/components/site/Markdown";
+import { ScreenClip } from "@/components/site/ScreenClip";
+import { getSetting } from "@/lib/settings/queries";
 
 // A new random photo on every visit.
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [hero, albums, highlights] = await Promise.all([
+  const [hero, albums, highlights, intro] = await Promise.all([
     getHeroPhotos(),
     getAlbumCards({ publishedOnly: true, albumsPage: true }),
     getPublicPhotos({ scope: "homepage" }),
+    getSetting("home.intro"),
   ]);
-  // No albums yet: show recent photos below the hero instead.
-  const recent = albums.length ? [] : await getPublicPhotos({ scope: "any", take: 30 });
   // Tags for the hero photos' details view (they're public photos, so their tags are too).
   const heroIds = [...new Set([hero.landscape?.id, hero.portrait?.id].filter((x): x is string => !!x))];
-  const heroTags = Object.fromEntries(
-    await Promise.all(heroIds.map(async (id) => [id, (await getPhotoTags(id)).map((t) => t.name)] as const)),
-  );
+  const [heroTags, recent] = await Promise.all([
+    getTagNamesFor(heroIds),
+    // No albums yet: show recent photos below the hero instead.
+    albums.length ? [] : getPublicPhotos({ scope: "any", take: 30 }),
+  ]);
 
   if (!hero.landscape && !albums.length && !highlights.length) {
     return (
@@ -36,6 +40,17 @@ export default async function Home() {
       </div>
     );
   }
+
+  // The intro opens the first section under the photo, so scrolling snaps to both together.
+  const introBlock = intro ? (
+    <Markdown text={intro} className="mx-auto max-w-prose space-y-4 pb-6 text-center font-serif text-lg font-light leading-relaxed text-neutral-300 sm:text-xl" />
+  ) : null;
+
+  // Each section below the photo is at most one screen tall (below the header, with a little
+  // room at the bottom), so scrolling steps through them one screen at a time; anything
+  // that doesn't fit fades out under a link to the full page (ScreenClip).
+  const screen =
+    "flex snap-start scroll-mt-36 flex-col gap-6 max-h-[calc(100svh-11rem)] sm:scroll-mt-28 sm:max-h-[calc(100svh-9rem)]";
 
   return (
     <div className="space-y-16">
@@ -47,7 +62,8 @@ export default async function Home() {
 
       {/* Photos marked "Home" in the admin library, newest first, in justified rows. */}
       {highlights.length > 0 && (
-        <section id="highlights" className="snap-start scroll-mt-28 space-y-6">
+        <section id="highlights" className={screen}>
+          {introBlock}
           <div className="flex items-end justify-between gap-4">
             <div>
               <Eyebrow>Selected work</Eyebrow>
@@ -55,19 +71,28 @@ export default async function Home() {
             </div>
             <Link href="/favorites" className="text-sm text-neutral-400 hover:text-white">All favorites →</Link>
           </div>
-          <Gallery sections={[{ key: "highlights", photos: highlights }]} rowHeight={260} gap={6} />
+          <ScreenClip more={{ href: "/favorites", label: "All favorites" }}>
+            <Gallery sections={[{ key: "highlights", photos: highlights }]} rowHeight={260} gap={6} />
+          </ScreenClip>
         </section>
       )}
 
-      <section id="albums" className="snap-start scroll-mt-28 space-y-6">
+      <section id="albums" className={screen}>
+        {!highlights.length && introBlock}
         <div className="flex items-end justify-between gap-4">
           <div>
             <Eyebrow>{albums.length ? "Explore the stories" : "Latest"}</Eyebrow>
             <h2 className="font-serif text-3xl font-light tracking-tight sm:text-4xl">{albums.length ? "Albums" : "Recent photos"}</h2>
           </div>
-          {!highlights.length && <Link href="/favorites" className="text-sm text-neutral-400 hover:text-white">Favorites →</Link>}
+          {albums.length ? (
+            <Link href="/albums" className="text-sm text-neutral-400 hover:text-white">All albums →</Link>
+          ) : (
+            !highlights.length && <Link href="/favorites" className="text-sm text-neutral-400 hover:text-white">Favorites →</Link>
+          )}
         </div>
-        {albums.length ? <AlbumMasonry albums={albums} /> : <PhotoMasonry photos={recent} />}
+        <ScreenClip more={albums.length ? { href: "/albums", label: "All albums" } : { href: "/favorites", label: "All favorites" }}>
+          {albums.length ? <AlbumMasonry albums={albums} /> : <PhotoMasonry photos={recent} />}
+        </ScreenClip>
       </section>
     </div>
   );

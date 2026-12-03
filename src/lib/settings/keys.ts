@@ -1,5 +1,6 @@
 // Editable site text, by key. Add a key here to make a new one editable.
 export const SETTING_KEYS = [
+  "home.intro", // Home page intro under the photo (Markdown)
   "wildlife.intro",
   "about.heading", // About page title, e.g. "Hi, I'm Chris"
   "about.text", // About page bio (Markdown)

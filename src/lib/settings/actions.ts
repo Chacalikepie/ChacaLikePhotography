@@ -8,6 +8,7 @@ import { SETTING_KEYS, type SettingKey } from "./keys";
 
 /** Pages that show each setting, refreshed when it changes. */
 const SHOWN_ON: Record<SettingKey, string[]> = {
+  "home.intro": ["/", "/admin"],
   "wildlife.intro": ["/wildlife", "/admin/wildlife"],
   "about.heading": ["/about"],
   "about.text": ["/about"],

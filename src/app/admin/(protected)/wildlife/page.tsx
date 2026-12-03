@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getAdminSpeciesList } from "@/lib/species/queries";
 import { getSetting } from "@/lib/settings/queries";
 import { compareTaxonomic, GROUPS } from "@/lib/species/taxonomy";
-import { IntroEditor } from "./IntroEditor";
+import { SettingTextEditor } from "@/components/editor/SettingTextEditor";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,13 @@ export default async function AdminWildlifePage() {
           click one here to write about it and choose its photo.
         </p>
       </div>
-      <IntroEditor initial={intro} />
+      <SettingTextEditor
+        settingKey="wildlife.intro"
+        initial={intro}
+        label="Intro"
+        hint={<>(shown at the top of the <a href="/wildlife" target="_blank" className="underline">Wildlife page</a>)</>}
+        placeholder="A few words about the wildlife you photograph: where, what you look for…"
+      />
       {groups.length === 0 ? (
         <p className="rounded-xl border border-neutral-800 p-10 text-center text-neutral-400">No species yet.</p>
       ) : (

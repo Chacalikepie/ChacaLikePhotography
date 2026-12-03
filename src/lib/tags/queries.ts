@@ -30,6 +30,19 @@ export async function getTagBySlug(slug: string) {
   return db.tag.findUnique({ where: { slug }, select: { id: true, name: true, slug: true } });
 }
 
+/** Tag names on each of several photos, in one query (photo id → names, A–Z). */
+export async function getTagNamesFor(photoIds: string[]): Promise<Record<string, string[]>> {
+  const out: Record<string, string[]> = Object.fromEntries(photoIds.map((id) => [id, []]));
+  if (!photoIds.length) return out;
+  const rows = await db.photoTag.findMany({
+    where: { photoId: { in: photoIds } },
+    select: { photoId: true, tag: { select: { name: true } } },
+    orderBy: { tag: { name: "asc" } },
+  });
+  for (const r of rows) out[r.photoId].push(r.tag.name);
+  return out;
+}
+
 /** Tags on one photo, optionally only if the photo is public. */
 export async function getPhotoTags(photoId: string) {
   const rows = await db.photoTag.findMany({

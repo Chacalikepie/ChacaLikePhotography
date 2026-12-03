@@ -1,4 +1,5 @@
 import type { Album, AlbumBlock as DbBlock, Prisma } from "@prisma/client";
+import { cache } from "react";
 import { db } from "@/lib/db";
 import { publicPhotoSelect, publicWhere, toPublicPhoto } from "@/lib/photos/public";
 import type { PublicPhoto } from "@/lib/photos/types";
@@ -120,12 +121,28 @@ export type AlbumCard = {
  * the ones listed on the Albums page (and home and footer); `travel` for just the albums
  * pinned on the Travel map, most recent trip first.
  */
-export async function getAlbumCards(opts: {
+type AlbumCardOpts = {
   publishedOnly: boolean;
   take?: number;
   albumsPage?: boolean;
   travel?: boolean;
-}): Promise<AlbumCard[]> {
+};
+
+/**
+ * Album cards, cached for the request: the footer and the Home/Albums pages ask for the
+ * same list. (React's cache compares arguments by identity, so the options are passed
+ * through as plain values.)
+ */
+export function getAlbumCards(opts: AlbumCardOpts): Promise<AlbumCard[]> {
+  return albumCardsCached(opts.publishedOnly, opts.take, !!opts.albumsPage, !!opts.travel);
+}
+
+const albumCardsCached = cache(
+  (publishedOnly: boolean, take: number | undefined, albumsPage: boolean, travel: boolean) =>
+    loadAlbumCards({ publishedOnly, take, albumsPage, travel }),
+);
+
+async function loadAlbumCards(opts: AlbumCardOpts): Promise<AlbumCard[]> {
   const albums = await db.album.findMany({
     where: {
       ...(opts.publishedOnly ? { isPublished: true } : {}),
