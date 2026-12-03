@@ -14,11 +14,13 @@ import { PhotoImage } from "@/components/gallery/PhotoImage";
  * set the trip dates, "Select all", "Add".
  */
 export function PhotoPicker({
-  alreadyInAlbum, onAdd, onClose,
+  alreadyInAlbum, onAdd, onClose, single = false,
 }: {
   alreadyInAlbum: Set<string>;
   onAdd: (photos: PublicPhoto[]) => void;
   onClose: () => void;
+  /** Pick just one photo (e.g. the About page portrait). */
+  single?: boolean;
 }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -49,6 +51,10 @@ export function PhotoPicker({
   const order = useMemo(() => groups.flatMap((y) => y.months.flatMap((m) => m.photos.map((p) => p.id))), [groups]);
   const anchor = useRef<string | null>(null);
   const toggle = (id: string, shift: boolean) => {
+    if (single) {
+      setSelected((s) => (s.has(id) ? new Set() : new Set([id])));
+      return;
+    }
     const from = shift ? anchor.current : null;
     setSelected((s) => clickSelect(s, order, id, from, (pid) => !alreadyInAlbum.has(pid)));
     anchor.current = id;
@@ -57,12 +63,12 @@ export function PhotoPicker({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-6" onClick={onClose}>
       <div
-        role="dialog" aria-modal aria-label="Add photos"
+        role="dialog" aria-modal aria-label={single ? "Choose a photo" : "Add photos"}
         className="flex max-h-full w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-wrap items-end gap-3 border-b border-neutral-800 p-4 text-sm">
-          <h2 className="mr-auto text-lg font-semibold">Add photos</h2>
+          <h2 className="mr-auto text-lg font-semibold">{single ? "Choose a photo" : "Add photos"}</h2>
           <label className="space-y-1">
             <span className="block text-neutral-400">From</span>
             <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1" />
@@ -80,13 +86,15 @@ export function PhotoPicker({
               </select>
             </label>
           )}
-          <button
-            onClick={() => setSelected(new Set(available.map((p) => p.id)))}
-            disabled={!available.length}
-            className="rounded border border-neutral-700 px-3 py-1.5 hover:border-neutral-500 disabled:opacity-40"
-          >
-            Select all {available.length ? `(${available.length})` : ""}
-          </button>
+          {!single && (
+            <button
+              onClick={() => setSelected(new Set(available.map((p) => p.id)))}
+              disabled={!available.length}
+              className="rounded border border-neutral-700 px-3 py-1.5 hover:border-neutral-500 disabled:opacity-40"
+            >
+              Select all {available.length ? `(${available.length})` : ""}
+            </button>
+          )}
           {selected.size > 0 && (
             <button onClick={() => setSelected(new Set())} className="px-2 py-1.5 text-neutral-400">Clear</button>
           )}
@@ -124,14 +132,14 @@ export function PhotoPicker({
         </div>
 
         <div className="flex items-center justify-end gap-3 border-t border-neutral-800 p-4">
-          <span className="mr-auto hidden text-xs text-neutral-500 sm:inline">Shift-click to select a range</span>
+          {!single && <span className="mr-auto hidden text-xs text-neutral-500 sm:inline">Shift-click to select a range</span>}
           <button onClick={onClose} className="px-3 py-1.5 text-sm text-neutral-400">Cancel</button>
           <button
             disabled={!selected.size}
             onClick={() => onAdd(photos.filter((p) => selected.has(p.id)))}
             className="rounded bg-white px-4 py-1.5 text-sm font-medium text-black disabled:opacity-40"
           >
-            Add {selected.size || ""} photo{selected.size === 1 ? "" : "s"}
+            {single ? "Use this photo" : <>Add {selected.size || ""} photo{selected.size === 1 ? "" : "s"}</>}
           </button>
         </div>
       </div>

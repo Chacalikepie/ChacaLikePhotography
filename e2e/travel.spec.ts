@@ -27,6 +27,16 @@ async function login(page: Page) {
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 }
 
+/**
+ * Wait until the editor has saved the change just made. It shows "Unsaved changes" for the
+ * autosave delay first; waiting for that avoids reading the "Saved" left from before.
+ */
+async function waitForAutosave(page: Page) {
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await expect(page.getByText(/Unsaved changes|Saving…/)).toHaveCount(0);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+}
+
 test.afterAll(async () => {
   if (!process.env.E2E_KEEP) await cleanupE2E(RUN);
 });
@@ -53,16 +63,14 @@ test("pin an album on the travel map and open it from there", async ({ page }) =
   await expect(page.getByText(/° N, .*° E/)).toBeVisible();
 
   await page.getByLabel("Published").check();
-  await expect(page.getByText(/Unsaved changes|Saving…/)).toHaveCount(0); // autosave has caught up
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await waitForAutosave(page);
 
   // Listed on the Albums page by default; untick it to keep the trip only on Travel.
   await page.goto("/albums");
   await expect(page.getByRole("heading", { level: 3, name: ALBUM })).toBeVisible();
   await page.goBack();
   await page.getByLabel("On Albums page").uncheck();
-  await expect(page.getByText(/Unsaved changes|Saving…/)).toHaveCount(0);
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await waitForAutosave(page);
   await page.goto("/albums");
   await expect(page.getByRole("heading", { name: "Albums", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { level: 3, name: ALBUM })).toHaveCount(0);

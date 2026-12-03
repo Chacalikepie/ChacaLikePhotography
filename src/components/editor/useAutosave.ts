@@ -25,8 +25,12 @@ export function useAutosave<T>(
     running.current = true;
     setStatus({ kind: "saving" });
     try {
-      const res = await save(latest.current);
-      setStatus(res.ok ? { kind: "saved", at: res.savedAt } : { kind: "error", message: res.error });
+      const sent = latest.current;
+      const res = await save(sent);
+      // Changed again while this save was out: those changes aren't saved yet, so don't say
+      // "Saved" (and keep the leave-page warning on) until their own save runs.
+      const newer = latest.current !== sent;
+      setStatus(!res.ok ? { kind: "error", message: res.error } : newer ? { kind: "dirty" } : { kind: "saved", at: res.savedAt });
     } catch {
       setStatus({ kind: "error", message: "Couldn't save. Check your connection." });
     } finally {

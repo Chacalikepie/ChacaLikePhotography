@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { getAlbumCards } from "@/lib/albums/queries";
+import { getSocialLinks } from "@/lib/about/queries";
+import { SocialLinks } from "./SocialIcons";
 import { SUPPORT_BG, supportAt } from "./tones";
 import { Wordmark } from "./Wordmark";
 
@@ -9,6 +11,7 @@ import { Wordmark } from "./Wordmark";
  * and key entry links to its album. Password-protected albums are left out.
  */
 export async function SiteFooter() {
+  const socials = await getSocialLinks();
   const albums = (await getAlbumCards({ publishedOnly: true, albumsPage: true }))
     .filter((a) => !a.locked && a.photoCount > 0)
     .sort((a, b) => b.photoCount - a.photoCount)
@@ -45,11 +48,14 @@ export async function SiteFooter() {
           </ul>
         </nav>
       )}
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-neutral-800 pt-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-neutral-800 pt-6">
         <span className="font-serif text-lg text-neutral-300">
           <Wordmark />
         </span>
-        <span className="text-xs text-neutral-500">© {new Date().getFullYear()}</span>
+        <div className="flex items-center gap-6">
+          <SocialLinks links={socials} iconClassName="h-5 w-5" />
+          <span className="text-xs text-neutral-500">© {new Date().getFullYear()}</span>
+        </div>
       </div>
     </footer>
   );
