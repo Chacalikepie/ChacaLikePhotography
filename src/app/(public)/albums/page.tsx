@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Albums · ChacaLikePhotography" };
 
 export default async function AlbumsPage() {
-  const albums = await getAlbumCards({ publishedOnly: true });
+  const albums = await getAlbumCards({ publishedOnly: true, albumsPage: true });
   return (
     <div className="space-y-8">
       <div>

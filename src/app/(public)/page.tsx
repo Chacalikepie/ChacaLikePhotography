@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const [hero, albums, highlights] = await Promise.all([
     getHeroPhotos(),
-    getAlbumCards({ publishedOnly: true }),
+    getAlbumCards({ publishedOnly: true, albumsPage: true }),
     getPublicPhotos({ scope: "homepage" }),
   ]);
   // No albums yet: show recent photos below the hero instead.

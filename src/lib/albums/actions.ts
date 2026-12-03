@@ -93,6 +93,10 @@ export async function saveAlbum(id: string, input: AlbumState): Promise<SaveResu
           endDate: toDate(s.endDate),
           coverPhotoId: s.coverPhotoId && existing.has(s.coverPhotoId) ? s.coverPhotoId : null,
           isPublished: s.isPublished,
+          showInAlbums: s.showInAlbums,
+          // A pin needs both halves.
+          mapLat: s.mapLat !== null && s.mapLng !== null ? s.mapLat : null,
+          mapLng: s.mapLat !== null && s.mapLng !== null ? s.mapLng : null,
           layoutType: s.layoutType,
           layoutOptions: s.layoutOptions as Prisma.InputJsonObject,
         },
@@ -122,6 +126,7 @@ export async function saveAlbum(id: string, input: AlbumState): Promise<SaveResu
 
   revalidatePath(`/albums/${s.slug}`);
   revalidatePath("/albums");
+  revalidatePath("/travel");
   revalidatePath("/");
   return { ok: true, savedAt: new Date().toISOString() };
 }
@@ -131,6 +136,7 @@ export async function deleteAlbum(id: string) {
   await db.album.delete({ where: { id } }).catch(() => null);
   revalidatePath("/admin/albums");
   revalidatePath("/albums");
+  revalidatePath("/travel");
   redirect("/admin/albums");
 }
 
@@ -145,6 +151,7 @@ export async function moveAlbum(id: string, direction: "up" | "down") {
   await db.$transaction(albums.map((a, order) => db.album.update({ where: { id: a.id }, data: { order } })));
   revalidatePath("/admin/albums");
   revalidatePath("/albums");
+  revalidatePath("/travel");
   revalidatePath("/");
 }
 
@@ -214,6 +221,7 @@ export async function setAlbumPassword(id: string, password: string | null): Pro
   });
   revalidatePath(`/albums/${album.slug}`);
   revalidatePath("/albums");
+  revalidatePath("/travel");
   revalidatePath("/");
   revalidatePath("/admin/albums");
   return { locked: !!pw };

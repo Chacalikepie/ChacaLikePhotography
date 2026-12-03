@@ -14,6 +14,7 @@ import { ExportDialog } from "./ExportDialog";
 import { GridEditor } from "./GridEditor";
 import { PhotoPicker } from "./PhotoPicker";
 import { SortablePhotos } from "./SortablePhotos";
+import { TravelPinEditor } from "./TravelPinEditor";
 import { BookEditor } from "./book/BookEditor";
 import { useAutosave, type SaveStatus } from "./useAutosave";
 
@@ -80,6 +81,10 @@ export function AlbumEditor({
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={state.isPublished} onChange={(e) => patch({ isPublished: e.target.checked })} />
           Published
+        </label>
+        <label className="flex items-center gap-2 text-sm" title="Off: the album isn't listed on the Albums page, home page or footer (e.g. a trip that's only on the Travel map). Its link still works.">
+          <input type="checkbox" checked={state.showInAlbums} onChange={(e) => patch({ showInAlbums: e.target.checked })} />
+          On Albums page
         </label>
         <AlbumPassword albumId={albumId} initialLocked={initialLocked} />
         {state.isPublished && (
@@ -271,6 +276,8 @@ function DetailsForm({
         </button>
       </div>
       <p className="text-sm text-neutral-500">Set the cover from the Arrange tab (★ on a photo). Without one, the first photo is used.</p>
+
+      <TravelPinEditor state={state} patch={patch} />
 
       <div className="border-t border-neutral-800 pt-4">
         {confirmDelete ? (

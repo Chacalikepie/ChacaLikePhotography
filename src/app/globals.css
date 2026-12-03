@@ -98,3 +98,15 @@ html[data-book-immersive]:not([data-book-peek]) header[data-site-header] {
   .book-split > .book-split-photo { height: 100%; width: 50%; }
   .book-split > .book-split-text { width: 50%; }
 }
+
+/*
+ * Travel map colours (components/travel/TravelMap.tsx). Change them here. They're built from
+ * the neutral scale, so light mode flips them along with everything else.
+ */
+:root {
+  --map-water: var(--color-neutral-900);
+  --map-land: var(--color-neutral-700);
+  --map-border: var(--color-neutral-900);
+  --map-pin: var(--color-accent);
+  --map-pin-ring: var(--color-neutral-950);
+}

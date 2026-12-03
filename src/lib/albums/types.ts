@@ -88,6 +88,11 @@ export type AlbumDetails = {
   endDate: string | null;
   coverPhotoId: string | null;
   isPublished: boolean;
+  /** Listed on the Albums page, the home page and the footer (off: e.g. a trip only on Travel). */
+  showInAlbums: boolean;
+  /** Pin on the Travel map (both set, or both null). */
+  mapLat: number | null;
+  mapLng: number | null;
 };
 
 export type AlbumState = AlbumDetails & {

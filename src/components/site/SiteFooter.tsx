@@ -9,7 +9,7 @@ import { Wordmark } from "./Wordmark";
  * and key entry links to its album. Password-protected albums are left out.
  */
 export async function SiteFooter() {
-  const albums = (await getAlbumCards({ publishedOnly: true }))
+  const albums = (await getAlbumCards({ publishedOnly: true, albumsPage: true }))
     .filter((a) => !a.locked && a.photoCount > 0)
     .sort((a, b) => b.photoCount - a.photoCount)
     .map((a, i) => ({ ...a, colour: SUPPORT_BG[supportAt(i)] }));

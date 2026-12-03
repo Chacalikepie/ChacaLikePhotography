@@ -119,9 +119,15 @@ model Album {
   startDate     DateTime?
   endDate       DateTime?
   location      String?
+  // Pin on the public Travel map; an album with one shows up there.
+  mapLat        Float?
+  mapLng        Float?
   layoutType    LayoutType @default(JUSTIFIED)
   layoutOptions Json       @default("{}")
   isPublished   Boolean    @default(false)
+  // Listed on the Albums page (and the home page and footer). Off for trips that should only
+  // be on the Travel map; the album's own page works either way.
+  showInAlbums  Boolean    @default(true)
   // bcrypt hash; set = visitors need the password, and its photos never show outside it.
   passwordHash  String?
   order         Int        @default(0)

@@ -31,6 +31,9 @@ export function toAlbumState(album: Album & { blocks: DbBlock[] }): AlbumState {
     endDate: toDay(album.endDate),
     coverPhotoId: album.coverPhotoId,
     isPublished: album.isPublished,
+    showInAlbums: album.showInAlbums,
+    mapLat: album.mapLat,
+    mapLng: album.mapLng,
     layoutType: album.layoutType,
     layoutOptions: (album.layoutOptions ?? {}) as LayoutOptions,
     blocks: album.blocks.map(toAlbumBlock),
@@ -103,17 +106,35 @@ export type AlbumCard = {
   startDate: string | null;
   endDate: string | null;
   isPublished: boolean;
+  showInAlbums: boolean;
   /** Password-protected; on the public site its cover isn't shown. */
   locked: boolean;
   photoCount: number;
   cover: PublicPhoto | null;
+  /** Its pin on the Travel map, if it has one. */
+  pin: { lat: number; lng: number } | null;
 };
 
-/** Album cards with a cover photo each. `publishedOnly` for the public site. */
-export async function getAlbumCards(opts: { publishedOnly: boolean; take?: number }): Promise<AlbumCard[]> {
+/**
+ * Album cards with a cover photo each. `publishedOnly` for the public site; `albumsPage` for
+ * the ones listed on the Albums page (and home and footer); `travel` for just the albums
+ * pinned on the Travel map, most recent trip first.
+ */
+export async function getAlbumCards(opts: {
+  publishedOnly: boolean;
+  take?: number;
+  albumsPage?: boolean;
+  travel?: boolean;
+}): Promise<AlbumCard[]> {
   const albums = await db.album.findMany({
-    where: opts.publishedOnly ? { isPublished: true } : {},
-    orderBy: [{ order: "asc" }, { createdAt: "desc" }],
+    where: {
+      ...(opts.publishedOnly ? { isPublished: true } : {}),
+      ...(opts.albumsPage ? { showInAlbums: true } : {}),
+      ...(opts.travel ? { mapLat: { not: null }, mapLng: { not: null } } : {}),
+    },
+    orderBy: opts.travel
+      ? [{ startDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }]
+      : [{ order: "asc" }, { createdAt: "desc" }],
     take: opts.take,
     include: {
       blocks: { where: { type: { in: ["PHOTO", "PHOTO_GROUP"] } }, orderBy: { order: "asc" } },
@@ -138,9 +159,11 @@ export async function getAlbumCards(opts: { publishedOnly: boolean; take?: numbe
       startDate: toDay(a.startDate),
       endDate: toDay(a.endDate),
       isPublished: a.isPublished,
+      showInAlbums: a.showInAlbums,
       locked: !!a.passwordHash,
       photoCount: photoIdsInOrder(blocks).length,
       cover: hideCover(a) ? null : coverOf({ coverPhotoId: a.coverPhotoId, blocks }, photos),
+      pin: a.mapLat !== null && a.mapLng !== null ? { lat: a.mapLat, lng: a.mapLng } : null,
     };
   });
 }

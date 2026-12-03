@@ -38,6 +38,8 @@ export default async function AdminAlbumsPage() {
                   {[`${a.photoCount} photos`, a.location, formatDateRange(a.startDate, a.endDate)].filter(Boolean).join(" · ")}
                 </p>
               </div>
+              {!a.showInAlbums && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-xs text-neutral-400" title="Not listed on the Albums page">Hidden from Albums</span>}
+              {a.pin && <span className="rounded-full bg-sky-950 px-2 py-0.5 text-xs text-sky-300" title="Pinned on the Travel map">📍 Travel</span>}
               {a.locked && <span className="rounded-full bg-amber-950 px-2 py-0.5 text-xs text-amber-300">🔒 Password</span>}
               <span className={`rounded-full px-2 py-0.5 text-xs ${a.isPublished ? "bg-emerald-950 text-emerald-300" : "bg-neutral-800 text-neutral-400"}`}>
                 {a.isPublished ? "Published" : "Draft"}
