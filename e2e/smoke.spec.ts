@@ -102,8 +102,13 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await page.getByRole("button", { name: "★ Favourite" }).click();
   await expect(page.getByText("Marked as favourites")).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
-  await page.getByRole("navigation", { name: "Filter by tag" }).getByRole("link", { name: new RegExp(BEACH_TAG) }).click();
+  const tagNav = page.getByRole("navigation", { name: "Filter by tag" });
+  await tagNav.getByRole("link", { name: new RegExp(`^${BEACH_TAG}`) }).click();
   await expect(page.getByText(`4 photos tagged ${BEACH_TAG}`)).toBeVisible();
+  // Excluding the tag instead leaves those photos out (all four of 2001's are tagged).
+  await tagNav.getByRole("link", { name: `Exclude ${BEACH_TAG}` }).click();
+  await expect(page.getByText(`, not ${BEACH_TAG}`)).toBeVisible();
+  await expect(page.locator(`img[alt^="${RUN}-e2e-"]`)).toHaveCount(0);
 
   // The PNG had no EXIF, so it's under the file's date with a "file date" badge.
   await page.goto("/admin/library");

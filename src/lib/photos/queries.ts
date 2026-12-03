@@ -30,6 +30,8 @@ export type LibraryPhoto = Omit<Prisma.PhotoGetPayload<{ select: typeof libraryP
 export type LibraryFilter = {
   year?: number;
   tag?: string;
+  /** Tag slugs to leave out: photos with any of these are hidden. */
+  excludeTags?: string[];
   /** "yes": photos with a species; "no": photos without one. */
   wildlife?: "yes" | "no";
   species?: string; // species slug
@@ -41,7 +43,12 @@ export async function getLibraryPhotos(filter: LibraryFilter = {}): Promise<Libr
   const where: Prisma.PhotoWhereInput = filter.year
     ? { takenAt: { gte: new Date(Date.UTC(filter.year, 0, 1)), lt: new Date(Date.UTC(filter.year + 1, 0, 1)) } }
     : {};
-  if (filter.tag) where.tags = { some: { tag: { slug: filter.tag } } };
+  if (filter.tag || filter.excludeTags?.length) {
+    where.tags = {
+      ...(filter.tag && { some: { tag: { slug: filter.tag } } }),
+      ...(filter.excludeTags?.length && { none: { tag: { slug: { in: filter.excludeTags } } } }),
+    };
+  }
   if (filter.species) where.species = { some: { species: { slug: filter.species } } };
   else if (filter.wildlife === "yes") where.species = { some: {} };
   else if (filter.wildlife === "no") where.species = { none: {} };
