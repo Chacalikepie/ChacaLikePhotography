@@ -42,18 +42,17 @@ export async function getGear(): Promise<GearItem[]> {
   return [...tally.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
 
-export type AboutStats = { photos: number; species: number; trips: number; since: number | null };
+export type AboutStats = { photos: number; species: number; trips: number };
 
 /** "By the numbers": only what visitors can see. */
 export async function getAboutStats(): Promise<AboutStats> {
   const visible = await scopeWhere("any");
-  const [photos, species, trips, first] = await Promise.all([
+  const [photos, species, trips] = await Promise.all([
     db.photo.count({ where: visible }),
     db.species.count({ where: { photos: { some: { photo: visible } } } }),
     db.album.count({ where: { isPublished: true, mapLat: { not: null }, mapLng: { not: null } } }),
-    db.photo.findFirst({ where: visible, orderBy: { takenAt: "asc" }, select: { takenAt: true } }),
   ]);
-  return { photos, species, trips, since: first ? first.takenAt.getUTCFullYear() : null };
+  return { photos, species, trips };
 }
 
 /** The portrait chosen in the admin (any processed photo: it can be private in the library). */

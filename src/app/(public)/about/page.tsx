@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "About · ChacaLikePhotography" };
 
 // One column per number on wider screens, so there's never an empty cell (full class names for Tailwind).
-const COLS: Record<number, string> = { 1: "sm:grid-cols-1", 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" };
+const COLS: Record<number, string> = { 1: "sm:grid-cols-1", 2: "sm:grid-cols-2", 3: "sm:grid-cols-3" };
 
 const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 
@@ -22,7 +22,6 @@ export default async function AboutPage() {
     { value: stats.species, label: "Species" },
     { value: stats.trips, label: "Trips" },
   ].filter((n) => n.value > 0);
-  const since = stats.since;
   const hasGear = about.cameras.length + about.lenses.length > 0;
 
   return (
@@ -60,17 +59,16 @@ export default async function AboutPage() {
         </section>
       )}
 
-      {(numbers.length > 0 || since) && (
+      {numbers.length > 0 && (
         <section className="space-y-6">
           <div>
             <Eyebrow>So far</Eyebrow>
             <h2 className="font-serif text-3xl font-light tracking-tight">By the numbers</h2>
           </div>
-          <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-neutral-800 bg-neutral-800 ${COLS[numbers.length + (since ? 1 : 0)]}`}>
+          <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-neutral-800 bg-neutral-800 ${COLS[numbers.length]}`}>
             {numbers.map((n) => (
               <Stat key={n.label} value={n.value.toLocaleString("en")} label={n.label} />
             ))}
-            {since && <Stat value={String(since)} label="Shooting since" />}
           </dl>
         </section>
       )}
