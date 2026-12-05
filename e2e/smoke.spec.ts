@@ -195,6 +195,15 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await expect(thumbs).toHaveCount(7);
   await page.getByPlaceholder("Heading (optional)").fill("The end");
 
+  // Insert a page between pages 1 and 2, then remove it again.
+  await page.getByRole("button", { name: "Insert page before page 2" }).click();
+  await page.getByRole("button", { name: /^Text Heading and text only/ }).click();
+  await expect(thumbs).toHaveCount(8);
+  await expect(thumbs.nth(1)).toHaveAccessibleName("Page 2: Text");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Delete page" }).click();
+  await expect(thumbs).toHaveCount(7);
+
   // Details + publish.
   await page.getByRole("button", { name: "details" }).click();
   await page.getByRole("button", { name: "Use photo dates" }).click();
