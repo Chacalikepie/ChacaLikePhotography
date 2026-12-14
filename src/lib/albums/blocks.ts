@@ -94,24 +94,32 @@ export function reorderSubset(
 }
 
 export function removePhotoFromBlocks(blocks: AlbumBlock[], photoId: string): AlbumBlock[] {
+  return removePhotosFromBlocks(blocks, [photoId]);
+}
+
+/** Take several photos out of the album: their blocks, groups and Story page slots. */
+export function removePhotosFromBlocks(blocks: AlbumBlock[], photoIds: Iterable<string>): AlbumBlock[] {
+  const gone = new Set(photoIds);
+  if (!gone.size) return blocks;
+  const keep = (id: string | null | undefined) => !id || !gone.has(id);
   return blocks
     .map((b) => {
       if (b.type === "PHOTO_GROUP") {
-        return { ...b, data: { ...b.data, photoIds: (b.data.photoIds ?? []).filter((id) => id !== photoId) } };
+        return { ...b, data: { ...b.data, photoIds: (b.data.photoIds ?? []).filter(keep) } };
       }
       if (b.type === "PAGE") {
         return {
           ...b,
           data: {
             ...b.data,
-            photoIds: b.data.photoIds?.filter((id) => id !== photoId),
-            cells: b.data.cells?.filter((c) => c.photoId !== photoId),
+            photoIds: b.data.photoIds?.filter(keep),
+            cells: b.data.cells?.filter((c) => keep(c.photoId)),
           },
         };
       }
       return b;
     })
-    .filter((b) => !(b.type === "PHOTO" && b.photoId === photoId))
+    .filter((b) => !(b.type === "PHOTO" && !keep(b.photoId)))
     .filter((b) => !(b.type === "PHOTO_GROUP" && !(b.data.photoIds ?? []).length));
 }
 

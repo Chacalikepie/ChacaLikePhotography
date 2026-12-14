@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { deleteAlbum, saveAlbum } from "@/lib/albums/actions";
-import { addPhotoBlocks, photoIdsInOrder, removePhotoFromBlocks, slugify } from "@/lib/albums/blocks";
+import { addPhotoBlocks, allPhotoIds, photoIdsInOrder, removePhotoFromBlocks, removePhotosFromBlocks, slugify } from "@/lib/albums/blocks";
 import { LAYOUT_INFO, LAYOUT_TYPES, type AlbumBlock, type AlbumState, type LayoutOptions, type PhotoMap } from "@/lib/albums/types";
 import type { PublicPhoto } from "@/lib/photos/types";
 import { AlbumHeader } from "@/components/layouts/AlbumHeader";
@@ -13,6 +13,7 @@ import { AutoAddTags } from "./AutoAddTags";
 import { ExportDialog } from "./ExportDialog";
 import { GridEditor } from "./GridEditor";
 import { PhotoPicker } from "./PhotoPicker";
+import { RemovePhotos } from "./RemovePhotos";
 import { SortablePhotos } from "./SortablePhotos";
 import { TravelPinEditor } from "./TravelPinEditor";
 import { BookEditor } from "./book/BookEditor";
@@ -33,6 +34,7 @@ export function AlbumEditor({
   const [photos, setPhotos] = useState(initialPhotos);
   const [tab, setTab] = useState<Tab>("arrange");
   const [picking, setPicking] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   // Tidy the slug at save time so a half-typed "japan-" doesn't fail validation.
@@ -44,6 +46,8 @@ export function AlbumEditor({
   const setOptions = (o: Partial<LayoutOptions>) => setState((s) => ({ ...s, layoutOptions: { ...s.layoutOptions, ...o } }));
 
   const albumPhotoIds = useMemo(() => photoIdsInOrder(state.blocks), [state.blocks]);
+  // Includes photos placed only on Story pages, so they can be removed too.
+  const everyPhotoId = useMemo(() => allPhotoIds(state.blocks), [state.blocks]);
 
   function addPhotos(picked: PublicPhoto[]) {
     setPhotos((m) => ({ ...m, ...Object.fromEntries(picked.map((p) => [p.id, p])) }));
@@ -56,6 +60,12 @@ export function AlbumEditor({
   function removePhoto(photoId: string) {
     setBlocks((b) => removePhotoFromBlocks(b, photoId));
     if (state.coverPhotoId === photoId) patch({ coverPhotoId: null });
+  }
+
+  function removePhotos(ids: string[]) {
+    setBlocks((b) => removePhotosFromBlocks(b, ids));
+    if (state.coverPhotoId && ids.includes(state.coverPhotoId)) patch({ coverPhotoId: null });
+    setRemoving(false);
   }
 
   /** Fill the album dates from its photos' capture dates. */
@@ -123,6 +133,11 @@ export function AlbumEditor({
           </button>
         ))}
         <div className="ml-auto flex gap-2 pb-1">
+          {everyPhotoId.length > 0 && (
+            <button onClick={() => setRemoving(true)} className="rounded border border-neutral-700 px-3 py-1.5 text-sm hover:border-neutral-500">
+              Remove photos…
+            </button>
+          )}
           <button onClick={() => setPicking(true)} className="rounded bg-white px-3 py-1.5 text-sm font-medium text-black">
             Add photos
           </button>
@@ -186,6 +201,15 @@ export function AlbumEditor({
       )}
 
       {picking && <PhotoPicker alreadyInAlbum={new Set(albumPhotoIds)} onAdd={addPhotos} onClose={() => setPicking(false)} />}
+      {removing && (
+        <RemovePhotos
+          photoIds={everyPhotoId}
+          photos={photos}
+          coverPhotoId={state.coverPhotoId}
+          onRemove={removePhotos}
+          onClose={() => setRemoving(false)}
+        />
+      )}
       {exporting && <ExportDialog albumId={albumId} albumTitle={state.title} layoutType={state.layoutType} onClose={() => setExporting(false)} />}
     </div>
   );

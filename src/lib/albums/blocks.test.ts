@@ -6,6 +6,7 @@ import {
   paginateGrid,
   photoIdsInOrder,
   removePhotoFromBlocks,
+  removePhotosFromBlocks,
   reorderSubset,
   slugify,
 } from "./blocks";
@@ -70,6 +71,27 @@ describe("removePhotoFromBlocks", () => {
     );
     expect(out).toHaveLength(1);
     expect(out[0].data.photoIds).toEqual(["b"]);
+  });
+});
+
+describe("removePhotosFromBlocks", () => {
+  it("removes several photos at once, everywhere they appear", () => {
+    const page = makeBlock("PAGE", {
+      data: { template: "GRID", photoIds: ["a", "b", "c"], cells: [{ id: "c1", photoId: "b", x: 0, y: 0, w: 6, h: 8 }] },
+    });
+    const out = removePhotosFromBlocks(
+      [photo("a"), text("t"), photo("b"), makeBlock("PHOTO_GROUP", { data: { photoIds: ["a", "b"] } }), photo("c"), page],
+      ["a", "b"],
+    );
+    expect(photoIdsInOrder(out)).toEqual(["c"]);
+    expect(out.map((x) => x.type)).toEqual(["TEXT", "PHOTO", "PAGE"]);
+    expect(out[2].data.photoIds).toEqual(["c"]);
+    expect(out[2].data.cells).toEqual([]);
+  });
+
+  it("returns the same blocks when nothing is removed", () => {
+    const blocks = [photo("a")];
+    expect(removePhotosFromBlocks(blocks, [])).toBe(blocks);
   });
 });
 
