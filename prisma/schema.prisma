@@ -76,7 +76,7 @@ model Photo {
   caption     String?
   alt         String?
   placeholder String? // tiny base64 data URI
-  isFavorite  Boolean @default(false) // shown on the Favorites page, Timeline and tag pages
+  isFavorite  Boolean @default(false) // shown on the Favorites page and tag pages
   onHomepage  Boolean @default(false) // shown in the home page's Highlights
   isPublic    Boolean @default(true)
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CHIP_OFF, CHIP_ON, SUPPORT_BG, supportFor } from "@/components/site/tones";
 
-/** Public tag links, e.g. on the timeline and photo pages. */
+/** Public tag links, e.g. on tag and photo pages. */
 export function TagChips({
   tags, active, label, showCounts = true,
 }: {

@@ -8,9 +8,12 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // Native/heavy server packages are loaded from node_modules instead of being bundled.
   serverExternalPackages: ["sharp", "playwright", "pdf-lib"],
-  // The Photos page became Favorites.
+  // The Photos page became Favorites, and the Timeline was folded into it (its ?year= works there too).
   async redirects() {
-    return [{ source: "/photos", destination: "/favorites", permanent: true }];
+    return [
+      { source: "/photos", destination: "/favorites", permanent: true },
+      { source: "/timeline", destination: "/favorites", permanent: true },
+    ];
   },
   experimental: {
     // Allow large-ish server action payloads (album saves with many blocks).

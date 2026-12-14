@@ -82,7 +82,7 @@ export default async function PhotoPage({ params }: Props) {
 
         <nav className="flex shrink-0 gap-2 text-sm" aria-label="Photo navigation">
           <NavLink id={newerId} label="← Newer" />
-          <Link href="/timeline" className="rounded border border-neutral-800 px-3 py-1.5 hover:border-neutral-600">Timeline</Link>
+          <Link href="/favorites" className="rounded border border-neutral-800 px-3 py-1.5 hover:border-neutral-600">Favorites</Link>
           <NavLink id={olderId} label="Older →" />
         </nav>
       </div>

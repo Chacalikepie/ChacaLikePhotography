@@ -73,7 +73,7 @@ export async function lockedPhotoIds(): Promise<string[]> {
 
 /**
  * Which photos a page shows outside albums. Everything else is only seen inside its album.
- *   favorites: the Favorites page, Timeline and tag pages (★ in the admin)
+ *   favorites: the Favorites page and tag pages (★ in the admin)
  *   homepage:  the home page's Highlights
  *   any:       any public photo (the single-photo page, the home page before there are albums)
  * Photos in a locked album are never included, even when starred.

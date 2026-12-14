@@ -98,7 +98,7 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await page.getByLabel("Add a tag").press("Enter");
   await page.getByRole("button", { name: "Add to 4 photos" }).click();
   await expect(page.getByText("Tagged 4 photos")).toBeVisible();
-  // Star them too: only favorites show outside albums (Favorites, Timeline, tag pages).
+  // Star them too: only favorites show outside albums (Favorites, tag pages).
   await page.getByRole("button", { name: "★ Favourite" }).click();
   await expect(page.getByText("Marked as favourites")).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
@@ -252,8 +252,8 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   const firstPhoto = await pub.locator("a[href^='/photo/']").first().getAttribute("href");
   await pub.goto(firstPhoto!);
   await expect(pub.getByRole("link", { name: `#${BEACH_TAG}` })).toBeVisible();
-  await pub.goto("/timeline?year=2001");
-  await expect(pub.getByRole("navigation", { name: "Tags" }).getByRole("link", { name: new RegExp(BEACH_TAG) })).toBeVisible();
+  await pub.goto("/favorites");
+  await expect(pub.getByLabel("Tag").locator(`option[value="${BEACH_TAG}"]`)).toHaveCount(1);
 
   // Home: full-screen random photo, albums below.
   await pub.goto("/");
@@ -311,14 +311,16 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/admin/library" && url.searchParams.get("tag") === HARBOUR_TAG); // back where it came from
   expect((await pub.goto(`/tags/${HARBOUR_TAG}`))?.status()).toBe(404);
-  await pub.goto("/timeline?year=2001");
-  await expect(pub.getByRole("link", { name: new RegExp(HARBOUR_TAG) })).toHaveCount(0);
+  await pub.goto("/favorites");
+  await expect(pub.getByLabel("Tag").locator(`option[value="${HARBOUR_TAG}"]`)).toHaveCount(0);
   await page.goto(editorUrl);
 
   await pub.goto("/albums");
   await expect(pub.getByText(ALBUM_TITLE)).toBeVisible();
+  // The old Timeline address goes to Favorites, keeping the year.
   await pub.goto("/timeline?year=2001");
-  await expect(pub.getByText("July 2001")).toBeVisible();
+  await expect(pub).toHaveURL(/\/favorites\?year=2001$/);
+  await expect(pub.locator("main a[href^='/photo/'] img").first()).toBeVisible();
   // GPS never reaches public HTML.
   expect(await pub.content()).not.toMatch(/"lat"|"lng"/);
 

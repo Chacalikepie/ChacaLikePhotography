@@ -14,8 +14,8 @@ const names = z.array(z.string()).max(100);
 
 function revalidateTagged() {
   revalidatePath("/admin/library");
-  revalidatePath("/timeline");
   revalidatePath("/tags/[slug]", "page");
+  revalidatePath("/favorites");
   revalidatePath("/photo/[id]", "page");
 }
 

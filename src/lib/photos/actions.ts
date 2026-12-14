@@ -10,7 +10,6 @@ const ids = z.array(z.string().min(1)).min(1).max(5_000);
 
 function revalidatePhotos() {
   revalidatePath("/admin/library");
-  revalidatePath("/timeline");
   revalidatePath("/favorites");
   revalidatePath("/");
 }
