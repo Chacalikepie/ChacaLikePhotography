@@ -12,7 +12,7 @@ import type { PublicPhoto } from "@/lib/photos/types";
 import { deleteUnusedTags, upsertTags } from "@/lib/tags/upsert";
 import { appendPhotosToAlbum, chronological } from "./append";
 import { addPhotoBlocks, allPhotoIds, slugify } from "./blocks";
-import { getPickerPhotos } from "./queries";
+import { getPickerPhotos, type PickerFilter } from "./queries";
 import { albumStateSchema } from "./schema";
 import type { AlbumState } from "./types";
 
@@ -201,9 +201,9 @@ export async function getPhotoLocations(photoIds: string[]) {
 }
 
 /** Photo picker data (a server action so the client modal can call it). */
-export async function loadPickerPhotos(range: { from?: string; to?: string; tag?: string }) {
+export async function loadPickerPhotos(filter: PickerFilter) {
   await requireAdmin();
-  return getPickerPhotos(range);
+  return getPickerPhotos(filter);
 }
 
 /**

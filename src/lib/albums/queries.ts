@@ -185,20 +185,46 @@ async function loadAlbumCards(opts: AlbumCardOpts): Promise<AlbumCard[]> {
   });
 }
 
-/** Library photos for the editor's photo picker (READY only, newest first, optional date range). */
-export async function getPickerPhotos(range: { from?: string; to?: string; tag?: string }): Promise<PublicPhoto[]> {
+export type PickerFilter = {
+  from?: string;
+  to?: string;
+  tag?: string;
+  /** Tag slug to leave out: photos with it are hidden. */
+  notTag?: string;
+  /** "yes": photos with a species; "no": photos without one. */
+  wildlife?: "yes" | "no";
+  /** "added": most recently uploaded first; otherwise newest taken first. */
+  sort?: "added";
+};
+
+/** A picker photo also carries its upload time, for the "Recently added" sort. */
+export type PickerPhoto = PublicPhoto & { createdAt: string };
+
+/** Library photos for the editor's photo picker (READY only, newest first, optional filters). */
+export async function getPickerPhotos(filter: PickerFilter): Promise<PickerPhoto[]> {
   const takenAt: Prisma.DateTimeFilter = {};
-  if (range.from) takenAt.gte = new Date(`${range.from}T00:00:00.000Z`);
-  if (range.to) takenAt.lt = new Date(Date.parse(`${range.to}T00:00:00.000Z`) + 86_400_000);
+  if (filter.from) takenAt.gte = new Date(`${filter.from}T00:00:00.000Z`);
+  if (filter.to) takenAt.lt = new Date(Date.parse(`${filter.to}T00:00:00.000Z`) + 86_400_000);
+  const notTag = filter.notTag && filter.notTag !== filter.tag ? filter.notTag : undefined;
   const rows = await db.photo.findMany({
     where: {
       status: "READY",
-      ...(range.from || range.to ? { takenAt } : {}),
-      ...(range.tag ? { tags: { some: { tag: { slug: range.tag } } } } : {}),
+      ...(filter.from || filter.to ? { takenAt } : {}),
+      ...(filter.tag || notTag
+        ? {
+            tags: {
+              ...(filter.tag && { some: { tag: { slug: filter.tag } } }),
+              ...(notTag && { none: { tag: { slug: notTag } } }),
+            },
+          }
+        : {}),
+      ...(filter.wildlife === "yes" ? { species: { some: {} } } : filter.wildlife === "no" ? { species: { none: {} } } : {}),
     },
-    select: publicPhotoSelect,
-    orderBy: [{ takenAt: "desc" }, { id: "asc" }],
+    select: { ...publicPhotoSelect, createdAt: true },
+    orderBy: filter.sort === "added" ? [{ createdAt: "desc" }, { id: "asc" }] : [{ takenAt: "desc" }, { id: "asc" }],
     take: 2_000,
   });
-  return rows.filter((r) => r.variants.length).map(toPublicPhoto);
+  return rows
+    .filter((r) => r.variants.length)
+    .map((r) => ({ ...toPublicPhoto(r), createdAt: r.createdAt.toISOString() }));
 }
