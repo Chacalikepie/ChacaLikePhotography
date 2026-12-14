@@ -13,6 +13,7 @@ const nav = [
   { href: "/travel", label: "Travel" },
   { href: "/wildlife", label: "Wildlife" },
   { href: "/timeline", label: "Timeline" },
+  { href: "/journal", label: "Journal" },
   { href: "/about", label: "About" },
 ];
 

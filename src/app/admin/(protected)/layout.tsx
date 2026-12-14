@@ -10,6 +10,7 @@ const nav = [
   { href: "/admin/albums", label: "Albums" },
   { href: "/admin/tags", label: "Tags" },
   { href: "/admin/wildlife", label: "Wildlife" },
+  { href: "/admin/journal", label: "Journal" },
   { href: "/admin/about", label: "About" },
 ];
 

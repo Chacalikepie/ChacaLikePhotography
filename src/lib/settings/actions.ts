@@ -10,6 +10,7 @@ import { SETTING_KEYS, type SettingKey } from "./keys";
 const SHOWN_ON: Record<SettingKey, string[]> = {
   "home.intro": ["/", "/admin"],
   "wildlife.intro": ["/wildlife", "/admin/wildlife"],
+  "journal.intro": ["/journal", "/admin/journal"],
   "about.heading": ["/about"],
   "about.text": ["/about"],
   "about.photoId": ["/about"],

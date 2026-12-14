@@ -38,4 +38,13 @@ describe("Markdown", () => {
   it("renders nothing for empty text", () => {
     expect(html("  \n ")).toBe("");
   });
+  it("shows headings as text unless rich, where # becomes a section heading", () => {
+    expect(html("## Morning")).not.toContain("<h2");
+    const rich = renderToStaticMarkup(<Markdown rich text={"# Big\n\n### Small\n\n---\n\n<b>x</b>"} />);
+    expect(rich).not.toContain("<h1");
+    expect(rich).toMatch(/<h2[^>]*>Big<\/h2>/);
+    expect(rich).toMatch(/<h3[^>]*>Small<\/h3>/);
+    expect(rich).toContain("<hr");
+    expect(rich).not.toContain("<b>");
+  });
 });

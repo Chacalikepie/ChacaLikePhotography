@@ -85,12 +85,13 @@ model Photo {
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
-  variants PhotoVariant[]
-  blocks   AlbumBlock[]
-  coverOf  Album[]        @relation("AlbumCover")
-  tags     PhotoTag[]
-  species  PhotoSpecies[]
-  plateOf  Species[]      @relation("SpeciesPlate")
+  variants     PhotoVariant[]
+  blocks       AlbumBlock[]
+  coverOf      Album[]        @relation("AlbumCover")
+  tags         PhotoTag[]
+  species      PhotoSpecies[]
+  plateOf      Species[]      @relation("SpeciesPlate")
+  coverOfPosts Post[]         @relation("PostCover")
 
   @@index([takenAt])
   @@index([status])
@@ -253,4 +254,34 @@ model SiteSetting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+// Journal (blog): Markdown posts with library photos embedded by id (see src/lib/journal/body.ts).
+model Post {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  title        String
+  summary      String?
+  body         String   @default("")
+  coverPhotoId String?
+  categoryId   String?
+  isPublished  Boolean  @default(false)
+  // The date shown on the post; can be set to the past (e.g. writing up an old trip).
+  publishedAt  DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  coverPhoto Photo?        @relation("PostCover", fields: [coverPhotoId], references: [id], onDelete: SetNull)
+  category   PostCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([isPublished, publishedAt])
+}
+
+// Journal categories, edited in the admin; shown as filter chips on /journal.
+model PostCategory {
+  id    String @id @default(cuid())
+  name  String
+  slug  String @unique
+  order Int    @default(0)
+  posts Post[]
 }

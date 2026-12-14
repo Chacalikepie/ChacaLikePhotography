@@ -2,6 +2,7 @@
 export const SETTING_KEYS = [
   "home.intro", // Home page intro under the photo (Markdown)
   "wildlife.intro",
+  "journal.intro", // Journal page intro (Markdown)
   "about.heading", // About page title, e.g. "Hi, I'm Chris"
   "about.text", // About page bio (Markdown)
   "about.photoId", // About page portrait: a photo id from the library
