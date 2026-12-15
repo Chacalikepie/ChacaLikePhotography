@@ -5,18 +5,22 @@
 FROM mcr.microsoft.com/playwright:v1.65.1-noble AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm install -g pnpm@12.29.0
 
 # --- Install dependencies -------------------------------------------------------------
 FROM base AS deps
-COPY package.json package-lock.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY prisma ./prisma
-RUN npm ci
+# Hoisted (npm-style) node_modules, so the folders copied into the run stage below are real
+# directories at node_modules/<name>, not symlinks into node_modules/.pnpm.
+RUN pnpm install --frozen-lockfile --config.node-linker=hoisted
 
 # --- Build ----------------------------------------------------------------------------
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npx prisma generate && npm run build
+ENV NEXT_STANDALONE=1
+RUN pnpm exec prisma generate && pnpm build
 
 # --- Run ------------------------------------------------------------------------------
 FROM base AS run

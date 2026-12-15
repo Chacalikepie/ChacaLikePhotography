@@ -11,7 +11,7 @@ A photography portfolio. You upload photos and they're organized automatically b
 - **Processing:** photos are turned upright and resized to 400 / 1200 / 2400 px (WebP, plus AVIF for 2400), with a blurred preview. Camera, lens and settings are extracted.
 - **Library:** grouped by year and month. Select photos to favourite (★), put on the home page (⌂), hide, tag, add to an album or delete them. Shift-click selects a range, here and in the album photo picker.
 - **Wildlife field guide** (`/wildlife`): set a species on a photo's page, or on many photos at once with "Species…" in the library. Search by common or scientific name. Birds come from the eBird/Clements taxonomy, so names match eBird and Merlin (4-letter banding codes like GBHE work too); other animals come from iNaturalist. Either way the scientific name, order and family are filled in. Species can also be added by name only and fixed up later.
-  - The public page groups species (Birds, Mammals, Reptiles…) in field-guide order, with an A–Z toggle. Birds follow the eBird/Clements checklist (`src/lib/species/ebird-taxonomy.json`; refresh it when eBird updates its taxonomy each year with `npx tsx scripts/build-ebird-taxonomy.ts`). Other animals sort by order, then family.
+  - The public page groups species (Birds, Mammals, Reptiles…) in field-guide order, with an A–Z toggle. Birds follow the eBird/Clements checklist (`src/lib/species/ebird-taxonomy.json`; refresh it when eBird updates its taxonomy each year with `pnpm tsx scripts/build-ebird-taxonomy.ts`). Other animals sort by order, then family.
   - Each species gets a page (`/wildlife/great-blue-heron`) with its plate photo, your write-up and every public photo of it (favorite or not). Photos in password-protected albums never show.
   - Under Admin → Wildlife you write the page's intro and about each species (Markdown: bold, italic, links, lists; with a Preview tab), choose each species' plate photo and edit its names. The library can be filtered by species, "Has a species" or "No species".
 - **Journal** (`/journal`): a blog. Under Admin → Journal, "New post" opens an editor with Markdown on the left and a live preview on the right; it saves as you type. Posts can have headings (`##`), links, lists, quotes and `---` dividers, plus library photos on their own lines: `[[photo ID]]` (text width), `[[row ID ID]]` (side by side, wider) or `[[wide ID]]` (whole page), with an optional caption after a `|`. The Insert buttons pick photos for you. Each post has a title, summary, cover photo, category and a date you can set to the past; drafts stay private until you press Publish, and a published post's URL stays the same even if you rename it.
@@ -41,17 +41,17 @@ A photography portfolio. You upload photos and they're organized automatically b
 
 ## Local setup
 
-Requires Node 20+ and Docker Desktop.
+Requires Node 20+, pnpm (`npm install -g pnpm`) and Docker Desktop.
 
 ```bash
 cp .env.example .env
-npx auth secret                          # copy the value into AUTH_SECRET in .env
-npm run hash-password -- "your-password" # paste into ADMIN_PASSWORD_HASH
+pnpm dlx auth secret                     # copy the value into AUTH_SECRET in .env
+pnpm hash-password "your-password"       # paste into ADMIN_PASSWORD_HASH
 docker compose up -d                     # Postgres :5432, MinIO :9000 (console :9001)
-npm install
-npx playwright install chromium          # headless browser for PDF export
-npm run db:migrate
-npm run dev
+pnpm install
+pnpm exec playwright install chromium    # headless browser for PDF export
+pnpm db:migrate
+pnpm dev
 ```
 
 - Site: http://localhost:3000
@@ -59,8 +59,8 @@ npm run dev
 - MinIO console: http://localhost:9001 (minioadmin / minioadmin)
 
 Tests:
-- `npm test`: unit tests, layout render tests, and one real Chromium PDF render.
-- `E2E_ADMIN_PASSWORD=… npm run e2e`: full browser run against the running dev server (login → upload → album in every layout → book pages → publish → PDF). It creates its own test photos (dated 2001) and album, then deletes them. `npm run e2e:clean` removes any left behind, and nothing else.
+- `pnpm test`: unit tests, layout render tests, and one real Chromium PDF render.
+- `E2E_ADMIN_PASSWORD=… pnpm e2e`: full browser run against the running dev server (login → upload → album in every layout → book pages → publish → PDF). It creates its own test photos (dated 2001) and album, then deletes them. `pnpm e2e:clean` removes any left behind, and nothing else.
 
 Supported uploads: JPEG, PNG, WebP, TIFF, AVIF. HEIC isn't supported, so export iPhone photos as JPEG.
 
@@ -74,7 +74,7 @@ The public site runs on Vercel's free Hobby plan. The admin (uploading, resizing
 | Database | Neon free plan |
 | Resized photos (`variants/`, about 1–1.5 MB per photo) | Cloudflare R2, publicly readable |
 | Originals and PDF exports | Your local MinIO (Docker), never uploaded |
-| Admin | `npm run admin` → http://localhost:3001, using `.env.live` |
+| Admin | `pnpm admin` → http://localhost:3001, using `.env.live` |
 
 ### One-time setup
 1. **Neon:** create a project. Copy two connection strings: the **direct** one (for `.env.live`) and the **pooled** one (host contains `-pooler`, for Vercel).
@@ -86,8 +86,8 @@ The public site runs on Vercel's free Hobby plan. The admin (uploading, resizing
 4. **Create the tables and copy your library:**
    ```bash
    docker compose up -d       # local MinIO (originals) must be running
-   npm run admin:migrate      # creates the tables in Neon
-   npm run live:copy          # copies database rows to Neon and resized photos to R2
+   pnpm admin:migrate         # creates the tables in Neon
+   pnpm live:copy             # copies database rows to Neon and resized photos to R2
    ```
    `live:copy` can be re-run. Files already in R2 are skipped, and the database copy won't run twice.
 5. **Vercel:** import the GitHub repo (framework: Next.js) and set these environment variables:
@@ -102,16 +102,16 @@ The public site runs on Vercel's free Hobby plan. The admin (uploading, resizing
 ### Day to day
 Live site: https://chacalikephotography.vercel.app
 
-- **Edit the live site:** `docker compose up -d`, then `npm run admin`, then sign in at http://localhost:3001/admin. Uploads, edits, favourites and publishing show on the site immediately.
+- **Edit the live site:** `docker compose up -d`, then `pnpm admin`, then sign in at http://localhost:3001/admin. Uploads, edits, favourites and publishing show on the site immediately.
 - **Deploy code changes:** push to `main` on GitHub. Vercel rebuilds and redeploys on its own.
-- **Bulk import a folder of folders:** `npm run live:import -- "E:\Pictures6\Birds" --skip "Some folder" --publish`. Each subfolder becomes an album ("BurkeLake-Feb28" → "Burke Lake, Feb 28"), with its photos in date order and the album dates taken from the photos. It's safe to re-run: files already in the library are skipped.
-- **Experiment safely:** `npm run dev` (port 3000) still uses `.env` and your local Docker database, so nothing there touches the live site. Run the e2e tests here only, never against the live admin.
-- **Database changes:** after pulling a version with new migrations, run `npm run admin:migrate` before the next Vercel deploy goes out.
+- **Bulk import a folder of folders:** `pnpm live:import "E:\Pictures6\Birds" --skip "Some folder" --publish`. Each subfolder becomes an album ("BurkeLake-Feb28" → "Burke Lake, Feb 28"), with its photos in date order and the album dates taken from the photos. It's safe to re-run: files already in the library are skipped.
+- **Experiment safely:** `pnpm dev` (port 3000) still uses `.env` and your local Docker database, so nothing there touches the live site. Run the e2e tests here only, never against the live admin.
+- **Database changes:** after pulling a version with new migrations, run `pnpm admin:migrate` before the next Vercel deploy goes out.
 - **Back up your originals:** with this setup they exist only on your computer, in the MinIO Docker volume and your own photo folders.
 - **Changing keys or passwords:**
   - R2 token: update `PUBLIC_S3_*` in `.env.live` only (Vercel doesn't use it).
   - Neon password: update `DATABASE_URL` in `.env.live` (direct address) **and** in Vercel (pooled `-pooler` address, keeping `&pgbouncer=true&connection_limit=1`), then redeploy on Vercel.
-  - Restart `npm run admin` after editing `.env.live` (`notepad .env.live` opens it).
+  - Restart `pnpm admin` after editing `.env.live` (`notepad .env.live` opens it).
 
 ### Other hosting
 The Dockerfile still runs the all-in-one app (admin included) on any server that runs Docker; run `prisma migrate deploy` before starting it. Set the `S3_*` variables to R2 and leave `PUBLIC_S3_*` unset to keep everything in one bucket.

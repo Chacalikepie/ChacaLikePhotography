@@ -3,7 +3,7 @@
  * matches "<run>-e2e-…", albums titled "E2E Trip …", tags, species, Journal posts and categories
  * named "e2e-…", plus their files.
  *
- *   npm run e2e:clean            # every e2e run
+ *   pnpm e2e:clean            # every e2e run
  *   (used by smoke.spec.ts for just its own run)
  */
 import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";

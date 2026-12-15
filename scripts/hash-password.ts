@@ -1,4 +1,4 @@
-// Usage: npm run hash-password -- "your-password"
+// Usage: pnpm hash-password "your-password"
 // Paste the output into ADMIN_PASSWORD_HASH in .env.
 //
 // The bcrypt hash is printed base64-encoded because a raw hash ($2a$12$…) gets mangled by
@@ -7,7 +7,7 @@ import bcrypt from "bcryptjs";
 
 const password = process.argv[2];
 if (!password) {
-  console.error('Usage: npm run hash-password -- "your-password"');
+  console.error('Usage: pnpm hash-password "your-password"');
   process.exit(1);
 }
 console.log(Buffer.from(bcrypt.hashSync(password, 12)).toString("base64"));

@@ -1,7 +1,7 @@
 /**
  * Import a folder of photo folders: every subfolder becomes an album holding its photos.
  *
- *   npm run live:import -- "E:\Pictures\2026\Birds" --skip "Favorite Raws" --publish
+ *   pnpm live:import "E:\Pictures\2026\Birds" --skip "Favorite Raws" --publish
  *
  * Runs against whatever .env.live points at (the live site), using the app's own upload and
  * processing code: originals go to the private store, resized photos to the public one, EXIF
@@ -38,7 +38,7 @@ function parseArgs(argv: string[]) {
     else root = argv[i];
   }
   if (!root || !fs.statSync(root, { throwIfNoEntry: false })?.isDirectory()) {
-    throw new Error('Usage: npm run live:import -- "<folder>" [--skip "<subfolder>"] [--publish]');
+    throw new Error('Usage: pnpm live:import "<folder>" [--skip "<subfolder>"] [--publish]');
   }
   return { root, skip, publish };
 }

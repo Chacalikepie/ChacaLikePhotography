@@ -32,7 +32,7 @@ export async function runAlbumExport(exportId: string) {
       data: {
         status: "FAILED",
         error: /Executable doesn't exist|browserType\.launch/.test(message)
-          ? "Chromium isn't installed. Run: npx playwright install chromium"
+          ? "Chromium isn't installed. Run: pnpm exec playwright install chromium"
           : message.slice(0, 500),
       },
     });

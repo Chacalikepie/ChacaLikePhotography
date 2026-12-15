@@ -3,7 +3,7 @@
  * /travel, where hovering its pin shows the place and dates and clicking opens the album.
  * Creates its own album (E2E Trip …) and deletes it afterwards.
  *
- *   E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… npm run e2e -- travel
+ *   E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… pnpm e2e -- travel
  */
 import { expect, test, type Page } from "@playwright/test";
 import { cleanupE2E } from "./cleanup";

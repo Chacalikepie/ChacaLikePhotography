@@ -34,7 +34,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 });
 
 /**
- * ADMIN_PASSWORD_HASH is normally base64 (from `npm run hash-password`), because Next.js's
+ * ADMIN_PASSWORD_HASH is normally base64 (from `pnpm hash-password`), because Next.js's
  * .env loader mangles the `$` characters in a raw bcrypt hash. A raw hash is accepted too.
  */
 export function adminPasswordHash(value = process.env.ADMIN_PASSWORD_HASH): string | null {

@@ -3,7 +3,7 @@
  * footer. These are site-wide settings, so the test saves whatever is there first and puts it
  * back afterwards.
  *
- *   E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… npm run e2e -- about
+ *   E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… pnpm e2e -- about
  */
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";

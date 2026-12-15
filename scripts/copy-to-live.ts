@@ -4,8 +4,8 @@
  *   - every resized photo: local MinIO (S3_* in .env) → R2 (PUBLIC_S3_* in .env.live)
  * Originals and PDF exports stay in your local MinIO, where the live admin keeps using them.
  *
- *   npm run admin:migrate   # first: create the tables in Neon
- *   npm run live:copy
+ *   pnpm admin:migrate   # first: create the tables in Neon
+ *   pnpm live:copy
  *
  * Safe to re-run if it stops part-way through the file copy: files already in R2 are
  * skipped. The database copy refuses to run if Neon already has photos.
@@ -102,7 +102,7 @@ async function main() {
     console.log("Copying resized photos to R2…");
     const variants = await to.photoVariant.findMany({ select: { key: true } });
     await copyVariants(variants.map((v) => v.key));
-    console.log("Done. Start the live admin with `npm run admin`, and deploy the site to Vercel.");
+    console.log("Done. Start the live admin with `pnpm admin`, and deploy the site to Vercel.");
   } finally {
     await Promise.all([from.$disconnect(), to.$disconnect()]);
   }

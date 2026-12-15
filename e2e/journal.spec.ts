@@ -3,7 +3,7 @@
  * publish it, read it on the public Journal, then unpublish and delete it. Everything it makes
  * is named e2e-… and deleted afterwards.
  *
- *   E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… npm run e2e
+ *   E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… pnpm e2e
  */
 import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";

@@ -3,7 +3,7 @@
  * from eBird) to their eBird species, matched by scientific name. They get eBird's names,
  * classification and checklist order. URLs (slugs), write-ups and photos are kept.
  *
- *   npx tsx scripts/link-birds-to-ebird.ts                                            # local database
+ *   pnpm tsx scripts/link-birds-to-ebird.ts                                            # local database
  *   node --env-file=.env.live node_modules/tsx/dist/cli.mjs scripts/link-birds-to-ebird.ts   # live database
  *
  * Birds it can't match are listed, so you can fix them under Admin → Wildlife.

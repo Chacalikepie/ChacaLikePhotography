@@ -6,7 +6,7 @@
  * Wildlife page's bird headings ("Herons, Egrets, and Bitterns").
  * Only needed when eBird publishes a new taxonomy (about once a year).
  *
- *   npx tsx scripts/build-ebird-taxonomy.ts
+ *   pnpm tsx scripts/build-ebird-taxonomy.ts
  */
 import fs from "node:fs";
 

@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-// End-to-end smoke test against a running app (npm run dev, plus docker compose up -d).
+// End-to-end smoke test against a running app (pnpm dev, plus docker compose up -d).
 // Needs E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD (your admin login). See e2e/smoke.spec.ts.
 export default defineConfig({
   testDir: "e2e",

@@ -3,7 +3,7 @@
  * plate in the admin, then check the public Wildlife pages. Uses a species added by name
  * (named e2e-…), so it doesn't depend on iNaturalist, and deletes everything afterwards.
  *
- *   E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… npm run e2e
+ *   E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… pnpm e2e
  */
 import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";

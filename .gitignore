@@ -15,7 +15,7 @@
 
 # next.js
 /.next/
-# other build folders, e.g. .next-live (npm run admin)
+# other build folders, e.g. .next-live (pnpm admin)
 /.next-*/
 /out/
 

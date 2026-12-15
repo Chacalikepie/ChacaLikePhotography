@@ -3,7 +3,7 @@
  * tagging more photos later adds them too, and a photo taken out stays out when it's re-saved.
  * Creates its own photos, tag and album (e2e-… / E2E Trip …) and deletes them afterwards.
  *
- *   E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… npm run e2e
+ *   E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… pnpm e2e
  */
 import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";

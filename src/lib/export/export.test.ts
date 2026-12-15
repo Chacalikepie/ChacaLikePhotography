@@ -45,7 +45,7 @@ describe("print token", () => {
   });
 });
 
-// Real Chromium render; needs `npx playwright install chromium`.
+// Real Chromium render; needs `pnpm exec playwright install chromium`.
 describe("renderUrlToPdf + finishPdf", () => {
   it("prints at the CSS page size and adds trim/bleed boxes", async () => {
     const o = opts({ pageSize: "SQUARE_8", bleedMm: 3, cropMarks: true, marginMm: 10 });
