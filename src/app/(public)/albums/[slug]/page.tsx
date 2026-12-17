@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { LayoutRenderer } from "@/components/layouts/LayoutRenderer";
 import { AlbumHeader } from "@/components/layouts/AlbumHeader";
 import { AlbumHero } from "@/components/layouts/AlbumHero";
+import { AlbumSlideshowButton } from "@/components/site/AlbumSlideshowButton";
 import { AlbumUnlock } from "@/components/site/AlbumUnlock";
 import { getPublishedAlbum } from "@/lib/albums/queries";
 
@@ -33,6 +34,7 @@ export default async function AlbumPage({ params }: Props) {
   return (
     <div className="space-y-10">
       {album.cover ? <AlbumHero album={album.state} cover={album.cover} /> : <AlbumHeader album={album.state} />}
+      <AlbumSlideshowButton blocks={album.state.blocks} photos={album.photos} />
       <LayoutRenderer album={album.state} photos={album.photos} />
     </div>
   );

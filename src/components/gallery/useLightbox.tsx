@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
-import Lightbox from "yet-another-react-lightbox";
+import { useCallback, useMemo, useRef, useState } from "react";
+import Lightbox, { type SlideshowRef } from "yet-another-react-lightbox";
 import Captions from "yet-another-react-lightbox/plugins/captions";
+import Fullscreen from "yet-another-react-lightbox/plugins/fullscreen";
+import Slideshow from "yet-another-react-lightbox/plugins/slideshow";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
 import "yet-another-react-lightbox/plugins/captions.css";
@@ -58,6 +60,14 @@ export function useLightbox(photos: PublicPhoto[], captions?: Record<string, str
 
   const open = useCallback((id: string) => setIndex(indexById.get(id) ?? -1), [indexById]);
 
+  const slideshowRef = useRef<SlideshowRef>(null);
+  const autoplay = useRef(false);
+  /** Opens on the first photo and starts auto-advancing (full screen stays a manual toggle). */
+  const play = useCallback(() => {
+    autoplay.current = true;
+    setIndex(0);
+  }, []);
+
   /** onClick for a link to /photo/[id]: opens the lightbox, but keeps ctrl/cmd-click for new tabs. */
   const onLinkClick = useCallback(
     (id: string) => (e: React.MouseEvent) => {
@@ -73,14 +83,22 @@ export function useLightbox(photos: PublicPhoto[], captions?: Record<string, str
       open={index >= 0}
       index={Math.max(0, index)}
       close={() => setIndex(-1)}
-      on={{ view: ({ index: i }) => setIndex(i) }}
+      on={{
+        view: ({ index: i }) => setIndex(i),
+        entered: () => {
+          if (!autoplay.current) return;
+          autoplay.current = false;
+          slideshowRef.current?.play();
+        },
+      }}
       slides={slides}
-      plugins={[Zoom, Captions]}
+      plugins={[Zoom, Captions, Slideshow, Fullscreen]}
+      slideshow={{ ref: slideshowRef, delay: 4000 }}
       carousel={{ finite: photos.length < 3, preload: 2 }}
       captions={{ descriptionTextAlign: "center", descriptionMaxLines: details ? 8 : 3 }}
       styles={{ container: { backgroundColor: "rgba(0,0,0,0.95)" } }}
     />
   );
 
-  return { open, onLinkClick, element };
+  return { open, play, onLinkClick, element };
 }
