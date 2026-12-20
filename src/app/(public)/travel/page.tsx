@@ -5,7 +5,8 @@ import { TravelMap, type TravelPin } from "@/components/travel/TravelMap";
 import { getAlbumCards } from "@/lib/albums/queries";
 import { formatDateRange } from "@/lib/photos/format";
 
-export const dynamic = "force-dynamic";
+// Cached; refreshed when the admin changes anything (api/revalidate), and hourly regardless.
+export const revalidate = 3600;
 export const metadata: Metadata = { title: "Travel · ChacaLikePhotography" };
 
 export default async function TravelPage() {

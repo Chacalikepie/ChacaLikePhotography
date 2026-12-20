@@ -70,11 +70,14 @@ export async function getAlbumForEditor(id: string) {
 /**
  * Published album for the public site. Hidden photos are dropped. A locked album the visitor
  * hasn't entered the password for comes back as just its title: no photos, no blocks.
+ *
+ * `readCookie: false` (the cached album page) treats every locked album as locked without
+ * looking at the visitor's cookies; visitors who've unlocked it get the uncached page.
  */
-export async function getPublishedAlbum(slug: string) {
+export async function getPublishedAlbum(slug: string, { readCookie }: { readCookie: boolean }) {
   const album = await db.album.findFirst({ where: { slug, isPublished: true }, include: orderedBlocks });
   if (!album) return null;
-  if (!(await canViewAlbum(album))) {
+  if (album.passwordHash && !(readCookie && (await canViewAlbum(album)))) {
     return { locked: true as const, id: album.id, slug: album.slug, title: album.title };
   }
   return { locked: false as const, ...(await withPublicPhotos(album)) };

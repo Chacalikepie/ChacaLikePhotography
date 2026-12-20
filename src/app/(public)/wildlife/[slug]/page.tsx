@@ -8,7 +8,10 @@ import { getPublicSpecies } from "@/lib/species/queries";
 import { birdFamilyName } from "@/lib/species/families";
 import { groupLabel } from "@/lib/species/taxonomy";
 
-export const dynamic = "force-dynamic";
+// Cached; refreshed when the admin changes anything (api/revalidate), and hourly regardless.
+// Rendered on first visit rather than at build time.
+export const revalidate = 3600;
+export const generateStaticParams = () => [];
 
 type Props = { params: Promise<{ slug: string }> };
 

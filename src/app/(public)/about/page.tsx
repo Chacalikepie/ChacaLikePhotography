@@ -6,7 +6,8 @@ import { SocialLinks } from "@/components/site/SocialIcons";
 import { getAboutPage } from "@/lib/about/queries";
 import type { GearItem } from "@/lib/about/gear";
 
-export const dynamic = "force-dynamic";
+// Cached; refreshed when the admin changes anything (api/revalidate), and hourly regardless.
+export const revalidate = 3600;
 export const metadata: Metadata = { title: "About · ChacaLikePhotography" };
 
 // One column per number on wider screens, so there's never an empty cell (full class names for Tailwind).

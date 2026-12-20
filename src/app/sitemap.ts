@@ -4,7 +4,8 @@ import { getPublicTags } from "@/lib/tags/queries";
 import { getPublicSpeciesSlugs } from "@/lib/species/queries";
 import { getPublicPostSlugs } from "@/lib/journal/queries";
 
-export const dynamic = "force-dynamic";
+// Cached; refreshed when the admin changes anything (api/revalidate), and hourly regardless.
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const site = (process.env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");

@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Gallery } from "@/components/gallery/Gallery";
 import { PhotoMasonry } from "@/components/gallery/PhotoMasonry";
@@ -22,7 +22,6 @@ type Props = {
 
 export function PhotosBrowser({ initialPhotos, total, filters, view, tags, years }: Props) {
   const router = useRouter();
-  const pathname = usePathname();
   const [photos, setPhotos] = useState(initialPhotos);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -38,7 +37,8 @@ export function PhotosBrowser({ initialPhotos, total, filters, view, tags, years
     if (next.sort === "oldest") q.set("sort", "oldest");
     if (next.view === "rows") q.set("view", "rows");
     const s = q.toString();
-    router.push(s ? `${pathname}?${s}` : pathname, { scroll: false });
+    // A fixed path: this page may be served from a rewritten one (/favorites/f/…).
+    router.push(s ? `/favorites?${s}` : "/favorites", { scroll: false });
   }
 
   // Infinite scroll: load the next page when the sentinel gets near the viewport.

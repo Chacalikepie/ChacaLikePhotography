@@ -96,14 +96,17 @@ The public site runs on Vercel's free Hobby plan. The admin (uploading, resizing
    DATABASE_URL=<Neon pooled URL>&connection_limit=1
    S3_PUBLIC_URL=https://pub-….r2.dev
    SITE_URL=https://<project>.vercel.app
+   REVALIDATE_SECRET=<the same value as in .env.live>
    ```
    Don't add `&pgbouncer=true`: Neon's pooler handles Prisma's prepared statements, and the flag only adds three extra round trips to every query.
    No storage keys, `AUTH_SECRET` or admin password go to Vercel. Every push to `main` redeploys automatically.
 
+   The public pages are cached, so most visits never wait for the database. Any change the admin makes to the database (saves, uploads finishing processing, `live:import`) calls the site's `/api/revalidate` a couple of seconds later with `REVALIDATE_SECRET`, which refreshes them. If that call can't get through (say the secret doesn't match), pages still refresh on their own within an hour, and the home page's random photo changes at most once a minute.
+
 ### Day to day
 Live site: https://chacalikephotography.vercel.app
 
-- **Edit the live site:** `docker compose up -d`, then `pnpm admin:prod`, then sign in at http://localhost:3001/admin. Uploads, edits, favourites and publishing show on the site immediately.
+- **Edit the live site:** `docker compose up -d`, then `pnpm admin:prod`, then sign in at http://localhost:3001/admin. Uploads, edits, favourites and publishing show on the site within a few seconds.
   - `pnpm admin:prod` builds the admin first (a minute or two), then runs it in production mode: every page opens in well under a second. `pnpm admin:prod --no-build` skips the build and starts the last one (fine if the code hasn't changed since).
   - `pnpm admin` starts at once but runs in development mode: each page compiles the first time you open it (5–15 s) and stays slower after that. Use it while changing the code, because it picks up edits without a rebuild.
 - **Deploy code changes:** push to `main` on GitHub. Vercel rebuilds and redeploys on its own.
@@ -117,4 +120,4 @@ Live site: https://chacalikephotography.vercel.app
   - Restart `pnpm admin` / `pnpm admin:prod` after editing `.env.live` (`notepad .env.live` opens it).
 
 ### Other hosting
-The Dockerfile still runs the all-in-one app (admin included) on any server that runs Docker; run `prisma migrate deploy` before starting it. Set the `S3_*` variables to R2 and leave `PUBLIC_S3_*` unset to keep everything in one bucket.
+The Dockerfile still runs the all-in-one app (admin included) on any server that runs Docker; run `prisma migrate deploy` before starting it. The build pre-renders the public pages, so it needs the database: pass `DATABASE_URL` to `docker build` (for example as a build secret). Set the `S3_*` variables to R2 and leave `PUBLIC_S3_*` unset to keep everything in one bucket.

@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { albumHintCookie } from "./hint";
 import { albumAccessToken, albumCookieName } from "./lock";
 
 /** Public (no login): check an album's password and, if right, remember it for 30 days. */
@@ -18,12 +19,16 @@ export async function unlockAlbum(slug: string, password: string): Promise<{ ok:
     await new Promise((r) => setTimeout(r, 500));
     return { ok: false };
   }
-  (await cookies()).set(albumCookieName(album.id), albumAccessToken(album.id, album.passwordHash), {
+  const options = {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: 60 * 60 * 24 * 30,
-  });
+  } as const;
+  const jar = await cookies();
+  jar.set(albumCookieName(album.id), albumAccessToken(album.id, album.passwordHash), options);
+  // Tells the middleware to skip the cached password prompt for this album (see hint.ts).
+  jar.set(albumHintCookie(s), "1", options);
   return { ok: true };
 }

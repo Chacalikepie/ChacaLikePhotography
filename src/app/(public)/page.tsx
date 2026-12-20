@@ -14,8 +14,9 @@ import { Markdown } from "@/components/site/Markdown";
 import { ScreenClip } from "@/components/site/ScreenClip";
 import { getSetting } from "@/lib/settings/queries";
 
-// A new random photo on every visit.
-export const dynamic = "force-dynamic";
+// Cached, and re-rendered at most once a minute, which picks a new random hero photo.
+// The admin's changes also refresh it straight away (api/revalidate).
+export const revalidate = 60;
 
 export default async function Home() {
   const [hero, albums, highlights, intro] = await Promise.all([

@@ -3,7 +3,8 @@ import { AlbumMasonry } from "@/components/gallery/AlbumMasonry";
 import { getAlbumCards } from "@/lib/albums/queries";
 import { Eyebrow } from "@/components/site/Eyebrow";
 
-export const dynamic = "force-dynamic";
+// Cached; refreshed when the admin changes anything (api/revalidate), and hourly regardless.
+export const revalidate = 3600;
 export const metadata: Metadata = { title: "Albums · ChacaLikePhotography" };
 
 export default async function AlbumsPage() {
