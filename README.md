@@ -74,7 +74,7 @@ The public site runs on Vercel's free Hobby plan. The admin (uploading, resizing
 | Database | Neon free plan |
 | Resized photos (`variants/`, about 1–1.5 MB per photo) | Cloudflare R2, publicly readable |
 | Originals and PDF exports | Your local MinIO (Docker), never uploaded |
-| Admin | `pnpm admin` → http://localhost:3001, using `.env.live` |
+| Admin | `pnpm admin:prod` (or `pnpm admin` while changing code) → http://localhost:3001, using `.env.live` |
 
 ### One-time setup
 1. **Neon:** create a project. Copy two connection strings: the **direct** one (for `.env.live`) and the **pooled** one (host contains `-pooler`, for Vercel).
@@ -93,16 +93,19 @@ The public site runs on Vercel's free Hobby plan. The admin (uploading, resizing
 5. **Vercel:** import the GitHub repo (framework: Next.js) and set these environment variables:
    ```
    PUBLIC_ONLY=true
-   DATABASE_URL=<Neon pooled URL>&pgbouncer=true&connection_limit=1
+   DATABASE_URL=<Neon pooled URL>&connection_limit=1
    S3_PUBLIC_URL=https://pub-….r2.dev
    SITE_URL=https://<project>.vercel.app
    ```
+   Don't add `&pgbouncer=true`: Neon's pooler handles Prisma's prepared statements, and the flag only adds three extra round trips to every query.
    No storage keys, `AUTH_SECRET` or admin password go to Vercel. Every push to `main` redeploys automatically.
 
 ### Day to day
 Live site: https://chacalikephotography.vercel.app
 
-- **Edit the live site:** `docker compose up -d`, then `pnpm admin`, then sign in at http://localhost:3001/admin. Uploads, edits, favourites and publishing show on the site immediately.
+- **Edit the live site:** `docker compose up -d`, then `pnpm admin:prod`, then sign in at http://localhost:3001/admin. Uploads, edits, favourites and publishing show on the site immediately.
+  - `pnpm admin:prod` builds the admin first (a minute or two), then runs it in production mode: every page opens in well under a second. `pnpm admin:prod --no-build` skips the build and starts the last one (fine if the code hasn't changed since).
+  - `pnpm admin` starts at once but runs in development mode: each page compiles the first time you open it (5–15 s) and stays slower after that. Use it while changing the code, because it picks up edits without a rebuild.
 - **Deploy code changes:** push to `main` on GitHub. Vercel rebuilds and redeploys on its own.
 - **Bulk import a folder of folders:** `pnpm live:import "E:\Pictures6\Birds" --skip "Some folder" --publish`. Each subfolder becomes an album ("BurkeLake-Feb28" → "Burke Lake, Feb 28"), with its photos in date order and the album dates taken from the photos. It's safe to re-run: files already in the library are skipped.
 - **Experiment safely:** `pnpm dev` (port 3000) still uses `.env` and your local Docker database, so nothing there touches the live site. Run the e2e tests here only, never against the live admin.
@@ -110,8 +113,8 @@ Live site: https://chacalikephotography.vercel.app
 - **Back up your originals:** with this setup they exist only on your computer, in the MinIO Docker volume and your own photo folders.
 - **Changing keys or passwords:**
   - R2 token: update `PUBLIC_S3_*` in `.env.live` only (Vercel doesn't use it).
-  - Neon password: update `DATABASE_URL` in `.env.live` (direct address) **and** in Vercel (pooled `-pooler` address, keeping `&pgbouncer=true&connection_limit=1`), then redeploy on Vercel.
-  - Restart `pnpm admin` after editing `.env.live` (`notepad .env.live` opens it).
+  - Neon password: update `DATABASE_URL` in `.env.live` (direct address) **and** in Vercel (pooled `-pooler` address, keeping `&connection_limit=1`), then redeploy on Vercel.
+  - Restart `pnpm admin` / `pnpm admin:prod` after editing `.env.live` (`notepad .env.live` opens it).
 
 ### Other hosting
 The Dockerfile still runs the all-in-one app (admin included) on any server that runs Docker; run `prisma migrate deploy` before starting it. Set the `S3_*` variables to R2 and leave `PUBLIC_S3_*` unset to keep everything in one bucket.

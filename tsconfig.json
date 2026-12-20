@@ -32,6 +32,7 @@
     "**/*.ts",
     "**/*.tsx",
     ".next-live/types/**/*.ts",
+    ".next-admin/types/**/*.ts",
     ".next/types/**/*.ts",
     "next-env.d.ts",
     ".next-pub/types/**/*.ts"

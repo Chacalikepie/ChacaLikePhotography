@@ -15,6 +15,7 @@
     "e2e": "playwright test",
     "e2e:clean": "tsx e2e/cleanup.ts",
     "admin": "node --env-file=.env.live node_modules/next/dist/bin/next dev -p 3001",
+    "admin:prod": "node --env-file=.env.live scripts/admin-prod.mjs",
     "admin:migrate": "node --env-file=.env.live node_modules/prisma/build/index.js migrate deploy",
     "live:copy": "node --env-file=.env.live node_modules/tsx/dist/cli.mjs scripts/copy-to-live.ts",
     "live:import": "node --env-file=.env.live node_modules/tsx/dist/cli.mjs scripts/import-folders.ts"
@@ -42,6 +43,7 @@
     "react-grid-layout": "^1.5.4",
     "react-leaflet": "^5.0.0",
     "react-markdown": "^10.1.0",
+    "react-resizable": "^3.2.0",
     "remark-breaks": "^4.0.0",
     "sharp": "^0.35.6",
     "topojson-client": "^3.1.0",
