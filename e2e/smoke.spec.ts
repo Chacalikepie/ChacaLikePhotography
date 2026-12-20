@@ -253,7 +253,7 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await pub.goto(firstPhoto!);
   await expect(pub.getByRole("link", { name: `#${BEACH_TAG}` })).toBeVisible();
   await pub.goto("/favorites");
-  await expect(pub.getByLabel("Tag").locator(`option[value="${BEACH_TAG}"]`)).toHaveCount(1);
+  await expect(pub.getByLabel("Tag", { exact: true }).locator(`option[value="${BEACH_TAG}"]`)).toHaveCount(1);
 
   // Home: full-screen random photo, albums below.
   await pub.goto("/");
@@ -267,12 +267,13 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await pub.keyboard.press("Escape");
   await expect(pub.locator(".yarl__container")).toHaveCount(0);
   await expect(pub.getByRole("heading", { name: "Albums" })).toBeAttached();
-  await expect(pub.getByRole("link", { name: new RegExp(ALBUM_TITLE) })).toBeAttached();
+  // In the page itself: the footer's album list links to it too.
+  await expect(pub.getByRole("main").getByRole("link", { name: new RegExp(ALBUM_TITLE) })).toBeAttached();
 
   // Favorites page (was Photos): filterable, masonry by default.
   await pub.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Favorites" }).click();
   await expect(pub).toHaveURL(/\/favorites$/);
-  await pub.getByLabel("Tag").selectOption(BEACH_TAG);
+  await pub.getByLabel("Tag", { exact: true }).selectOption(BEACH_TAG); // exact: "Instagram" contains "tag"
   await expect(pub).toHaveURL(new RegExp(`tag=${BEACH_TAG}`));
   await expect(pub.getByText("4 photos", { exact: true })).toBeVisible();
   await expect(pub.locator("main a[href^='/photo/'] img")).toHaveCount(4);
@@ -312,11 +313,11 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await expect(page).toHaveURL((url) => url.pathname === "/admin/library" && url.searchParams.get("tag") === HARBOUR_TAG); // back where it came from
   expect((await pub.goto(`/tags/${HARBOUR_TAG}`))?.status()).toBe(404);
   await pub.goto("/favorites");
-  await expect(pub.getByLabel("Tag").locator(`option[value="${HARBOUR_TAG}"]`)).toHaveCount(0);
+  await expect(pub.getByLabel("Tag", { exact: true }).locator(`option[value="${HARBOUR_TAG}"]`)).toHaveCount(0);
   await page.goto(editorUrl);
 
   await pub.goto("/albums");
-  await expect(pub.getByText(ALBUM_TITLE)).toBeVisible();
+  await expect(pub.getByRole("main").getByText(ALBUM_TITLE)).toBeVisible(); // the footer lists it too
   // The old Timeline address goes to Favorites, keeping the year.
   await pub.goto("/timeline?year=2001");
   await expect(pub).toHaveURL(/\/favorites\?year=2001$/);
@@ -336,7 +337,7 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   expect(await stranger.content()).not.toContain(favId);
   // On the Albums page it has a lock and no cover photo.
   await stranger.goto("/albums");
-  const lockedCard = stranger.getByRole("link", { name: new RegExp(ALBUM_TITLE) });
+  const lockedCard = stranger.getByRole("main").getByRole("link", { name: new RegExp(ALBUM_TITLE) });
   await expect(lockedCard).toContainText("(password protected)");
   await expect(lockedCard.locator("img")).toHaveCount(0);
   // Its photos are gone from everywhere else, though they're favorites and on the home page.

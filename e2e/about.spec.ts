@@ -60,7 +60,9 @@ test("edit the About page and social links", async ({ page }) => {
 
   // Social links: a bad link is refused, good ones save.
   const links = page.locator("form", { has: page.getByRole("button", { name: "Save links" }) });
-  for (const del of await links.getByRole("button", { name: "Remove link" }).all()) await del.click(); // start empty
+  // Start empty. (Removing shifts the rest up, so keep taking the first until none are left.)
+  const remove = links.getByRole("button", { name: "Remove link" });
+  while ((await remove.count()) > 0) await remove.first().click();
   await page.getByRole("button", { name: "+ Add link" }).click();
   await links.getByLabel("Site").last().selectOption("instagram");
   await links.getByLabel("Instagram link").fill("instagram.com/nope");

@@ -95,6 +95,9 @@ test("an album auto-adds photos by tag", async ({ page }) => {
   // Take photo 2 out, then re-save it on its photo page: it stays out (it wasn't newly tagged).
   await page.getByRole("button", { name: "arrange" }).click();
   await page.getByTitle("Remove from album").last().click(); // photos are oldest first, so the last is photo 2
+  // "Saved" is still showing from the last save until the change registers: wait for it to go
+  // unsaved first, or the page could be left before the removal is saved.
+  await expect(page.getByText("Unsaved changes", { exact: true })).toBeVisible();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 20_000 });
   await page.goto("/admin/library?year=2001");
   await page.locator(`a[href^="/admin/photos/"]`).filter({ has: page.locator(`img[alt="${file(2)}"]`) }).click();
