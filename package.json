@@ -16,6 +16,8 @@
     "e2e:clean": "tsx e2e/cleanup.ts",
     "admin": "node --env-file=.env.live node_modules/next/dist/bin/next dev -p 3001",
     "admin:prod": "node --env-file=.env.live scripts/admin-prod.mjs",
+    "admin:start": "node --env-file=.env.live scripts/admin-prod.mjs --no-build",
+    "admin:dev": "pnpm admin",
     "admin:migrate": "node --env-file=.env.live node_modules/prisma/build/index.js migrate deploy",
     "live:copy": "node --env-file=.env.live node_modules/tsx/dist/cli.mjs scripts/copy-to-live.ts",
     "live:import": "node --env-file=.env.live node_modules/tsx/dist/cli.mjs scripts/import-folders.ts"

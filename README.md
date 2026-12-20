@@ -107,8 +107,8 @@ The public site runs on Vercel's free Hobby plan. The admin (uploading, resizing
 Live site: https://chacalikephotography.vercel.app
 
 - **Edit the live site:** `docker compose up -d`, then `pnpm admin:prod`, then sign in at http://localhost:3001/admin. Uploads, edits, favourites and publishing show on the site within a few seconds.
-  - `pnpm admin:prod` builds the admin first (a minute or two), then runs it in production mode: every page opens in well under a second. `pnpm admin:prod --no-build` skips the build and starts the last one (fine if the code hasn't changed since).
-  - `pnpm admin` starts at once but runs in development mode: each page compiles the first time you open it (5–15 s) and stays slower after that. Use it while changing the code, because it picks up edits without a rebuild.
+  - `pnpm admin:prod` builds the admin first (a minute or two), then runs it in production mode: every page opens in well under a second. `pnpm admin:start` skips the build and starts the last one in a few seconds (fine if the code hasn't changed since).
+  - `pnpm admin:dev` (or `pnpm admin`) starts at once but runs in development mode: each page compiles the first time you open it (5–15 s) and stays slower after that. Use it while changing the code, because it picks up edits without a rebuild.
 - **Deploy code changes:** push to `main` on GitHub. Vercel rebuilds and redeploys on its own.
 - **Bulk import a folder of folders:** `pnpm live:import "E:\Pictures6\Birds" --skip "Some folder" --publish`. Each subfolder becomes an album ("BurkeLake-Feb28" → "Burke Lake, Feb 28"), with its photos in date order and the album dates taken from the photos. It's safe to re-run: files already in the library are skipped.
 - **Experiment safely:** `pnpm dev` (port 3000) still uses `.env` and your local Docker database, so nothing there touches the live site. Run the e2e tests here only, never against the live admin.

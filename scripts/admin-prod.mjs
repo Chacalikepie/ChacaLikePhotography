@@ -3,7 +3,7 @@
 // Much faster than `pnpm admin` (the development server): pages don't compile the first
 // time you open them, and React runs without its development checks. The catch is that it
 // builds first (a minute or two), so code changes only show after you run it again.
-// Use `pnpm admin:prod --no-build` to start the last build straight away.
+// `pnpm admin:start` (this with --no-build) starts the last build straight away.
 //
 // It's started with .env.live loaded (see package.json) and builds into its own folder,
 // so it never touches the development servers' `.next` and `.next-live` folders.
