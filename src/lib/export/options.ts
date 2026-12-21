@@ -11,6 +11,7 @@ export const exportOptionsSchema = z.object({
   cover: z.boolean().default(true),
   details: z.boolean().default(false), // closing page listing each photo's caption, date and camera
   quality: z.enum(["web", "print"]).default("web"), // print = full-resolution originals
+  part: z.enum(["all", "cover", "interior"]).default("all"), // Story books: cover and interior as separate files
 });
 
 export type ExportOptions = z.infer<typeof exportOptionsSchema>;

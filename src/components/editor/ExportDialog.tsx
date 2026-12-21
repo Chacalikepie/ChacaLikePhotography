@@ -15,8 +15,14 @@ type ExportRow = {
 };
 
 const DEFAULTS: ExportOptions = {
-  pageSize: "A4", orientation: "portrait", marginMm: 12, bleedMm: 0, cropMarks: false, cover: true, details: false, quality: "web",
+  pageSize: "A4", orientation: "portrait", marginMm: 12, bleedMm: 0, cropMarks: false, cover: true, details: false, quality: "web", part: "all",
 };
+
+const PARTS: { value: ExportOptions["part"]; label: string; button: string }[] = [
+  { value: "all", label: "Whole book", button: "Create PDF" },
+  { value: "interior", label: "Interior (no cover)", button: "Export interior" },
+  { value: "cover", label: "Cover only", button: "Export cover" },
+];
 
 const NOTES: Partial<Record<LayoutType, string>> = {
   SLIDESHOW: "Slideshows print one photo per page.",
@@ -130,24 +136,46 @@ export function ExportDialog({
           <p className="text-xs text-neutral-500">Ask your printer what they need. Most photobook services want bleed without crop marks.</p>
         </fieldset>
 
-        <fieldset className="space-y-2">
+        {layoutType === "STORY" && (
+          <fieldset className="space-y-2">
+            <legend className="mb-1 text-neutral-400">What to export</legend>
+            <div className="flex flex-wrap gap-1">
+              {PARTS.map((p) => (
+                <button
+                  key={p.value}
+                  type="button"
+                  aria-pressed={o.part === p.value}
+                  onClick={() => set({ part: p.value })}
+                  className={`rounded border px-3 py-1.5 ${o.part === p.value ? "border-white bg-white text-black" : "border-neutral-700 text-neutral-300 hover:border-neutral-500"}`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-neutral-500">
+              Most printers want the cover and the interior as separate files. The cover is the book&apos;s Cover page.
+            </p>
+          </fieldset>
+        )}
+
+        {!(layoutType === "STORY" && o.part === "cover") && <fieldset className="space-y-2">
           <legend className="mb-1 text-neutral-400">Pages</legend>
           {layoutType !== "STORY" && (
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={o.cover} onChange={(e) => set({ cover: e.target.checked })} /> Cover page (cover photo, title, dates)
             </label>
           )}
-          <label className="flex items-center gap-2">
+          {o.part !== "cover" && <label className="flex items-center gap-2">
             <input type="checkbox" checked={o.details} onChange={(e) => set({ details: e.target.checked })} /> Photo notes at the end (captions, dates, camera settings)
-          </label>
-        </fieldset>
+          </label>}
+        </fieldset>}
 
         {NOTES[layoutType] && <p className="text-neutral-400">{NOTES[layoutType]}</p>}
         {error && <p className="text-red-400">{error}</p>}
 
         <div className="flex justify-end">
           <button onClick={start} disabled={starting || active} className="rounded bg-white px-4 py-2 font-medium text-black disabled:opacity-40">
-            {active ? "Exporting…" : starting ? "Starting…" : "Create PDF"}
+            {active ? "Exporting…" : starting ? "Starting…" : layoutType === "STORY" ? PARTS.find((p) => p.value === o.part)!.button : "Create PDF"}
           </button>
         </div>
 
@@ -159,6 +187,7 @@ export function ExportDialog({
                 <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="text-neutral-500">{new Date(e.createdAt).toLocaleString()}</span>
                   <span className="text-neutral-400">{PAGE_SIZES[e.options.pageSize]?.label.split(" (")[0]}</span>
+                  {e.options.part && e.options.part !== "all" && <span className="text-neutral-400">{e.options.part === "cover" ? "Cover" : "Interior"}</span>}
                   {e.status === "DONE" && e.downloadUrl && (
                     <a href={e.downloadUrl} className="ml-auto text-white underline">Download</a>
                   )}

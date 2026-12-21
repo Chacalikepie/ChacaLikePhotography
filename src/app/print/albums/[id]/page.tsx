@@ -5,6 +5,7 @@ import { pageHeight } from "@/components/layouts/common";
 import { AlbumHeader } from "@/components/layouts/AlbumHeader";
 import { PhotoImage } from "@/components/gallery/PhotoImage";
 import { photoIdsInOrder } from "@/lib/albums/blocks";
+import { storyPart } from "@/lib/albums/book";
 import { getAlbumForPrint } from "@/lib/albums/queries";
 import type { PhotoMap } from "@/lib/albums/types";
 import { db } from "@/lib/db";
@@ -42,12 +43,13 @@ export default async function PrintAlbumPage({
   if (!album) notFound();
 
   const g = printGeometry(options);
+  // Story books: only the cover, or only the interior, when the printer wants separate files.
+  const isBook = album.state.layoutType === "STORY";
+  if (isBook) album.state.blocks = storyPart(album.state, album.photos, options.part);
   const photos = await printSources(album.photos, options.quality);
   const cover = album.cover ? photos[album.cover.id] ?? album.cover : null;
   const ordered = photoIdsInOrder(album.state.blocks).map((pid) => photos[pid]).filter(Boolean);
   const box = { widthMm: g.content.widthMm, heightMm: g.content.heightMm };
-  // Story albums are books with their own cover page.
-  const isBook = album.state.layoutType === "STORY";
 
   return (
     <div className="print-root keep-palette">
@@ -81,7 +83,7 @@ export default async function PrintAlbumPage({
         <LayoutRenderer album={album.state} photos={photos} print={box} />
       </div>
 
-      {options.details && ordered.length > 0 && (
+      {options.details && options.part !== "cover" && ordered.length > 0 && (
         <section className="break-before-page text-[8.5pt] leading-snug">
           <h2 className="mb-[4mm] font-serif text-[14pt] font-medium">Photo notes</h2>
           <ol className="columns-2 gap-[8mm]">

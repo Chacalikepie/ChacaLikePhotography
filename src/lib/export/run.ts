@@ -1,3 +1,5 @@
+import { isPage, storyPart } from "@/lib/albums/book";
+import { getAlbumForPrint } from "@/lib/albums/queries";
 import { db } from "@/lib/db";
 import { createQueue } from "@/lib/jobs";
 import { putObject } from "@/lib/s3";
@@ -17,6 +19,7 @@ export async function runAlbumExport(exportId: string) {
 
   try {
     const options = exportOptionsSchema.parse(job.options);
+    await checkBookPart(job.albumId, options.part);
     const url = `${appUrl()}/print/albums/${job.albumId}?export=${exportId}&token=${encodeURIComponent(createPrintToken(exportId))}`;
     const raw = await renderUrlToPdf(url);
     const pdf = await finishPdf(raw, printGeometry(options), { cropMarks: options.cropMarks, title: job.album.title });
@@ -36,6 +39,16 @@ export async function runAlbumExport(exportId: string) {
           : message.slice(0, 500),
       },
     });
+  }
+}
+
+/** A cover-only or interior-only export needs a book that has that part. */
+async function checkBookPart(albumId: string, part: "all" | "cover" | "interior") {
+  if (part === "all") return;
+  const album = await getAlbumForPrint(albumId);
+  if (!album || album.state.layoutType !== "STORY") return;
+  if (!storyPart(album.state, album.photos, part).some(isPage)) {
+    throw new Error(part === "cover" ? "This book has no Cover page. Add one in the Story editor." : "This book has no pages besides the cover.");
   }
 }
 

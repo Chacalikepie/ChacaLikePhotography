@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeBlock } from "./blocks";
 import {
-  autoPages, bookPages, changeTemplate, clampCell, convertToBook, defaultCells, hasLegacyStory,
+  autoPages, bookPages, bookPartPages, changeTemplate, clampCell, convertToBook, defaultCells, hasLegacyStory,
   makePage, pagePhotoIds, photosNotOnPages, syncCells,
 } from "./book";
 
@@ -122,5 +122,21 @@ describe("photosNotOnPages", () => {
   it("lists album photos missing from every page", () => {
     const blocks = [makeBlock("PHOTO", { photoId: "a" }), makeBlock("PHOTO", { photoId: "b" }), makePage("FULL", { photoIds: ["a"] })];
     expect(photosNotOnPages(blocks)).toEqual(["b"]);
+  });
+});
+
+describe("bookPartPages", () => {
+  const pages = autoPages(["a", "b", "c", "d", "e"], takenAt);
+
+  it("splits the first Cover page from the interior", () => {
+    expect(summary(bookPartPages(pages, "cover"))).toEqual(["COVER:a"]);
+    expect(summary(bookPartPages(pages, "interior"))).toEqual(["SPLIT(Day 1):a", "TILES:bc", "SPLIT_REVERSE(Day 3):d", "FULL:e"]);
+    expect(bookPartPages(pages, "all")).toBe(pages);
+  });
+
+  it("has no cover part for a book without a Cover page", () => {
+    const noCover = autoPages(["a", "d"], takenAt, { cover: false });
+    expect(bookPartPages(noCover, "cover")).toEqual([]);
+    expect(bookPartPages(noCover, "interior")).toEqual(noCover);
   });
 });

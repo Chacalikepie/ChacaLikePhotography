@@ -210,6 +210,36 @@ export function bookPages(blocks: AlbumBlock[], takenAtById: Record<string, stri
   return autoPages(photoIds, takenAtById, { coverPhotoId });
 }
 
+export type BookPart = "all" | "cover" | "interior";
+
+/**
+ * Pages for one part of a book, for printers that want the cover and the interior as
+ * separate files. The cover is the first Cover page; the interior is every other page.
+ * Returns an empty list if there's nothing to print (e.g. "cover" for a book without one).
+ */
+export function bookPartPages(pages: AlbumBlock[], part: BookPart): AlbumBlock[] {
+  if (part === "all") return pages;
+  const cover = pages.find((p) => p.data.template === "COVER");
+  if (part === "cover") return cover ? [cover] : [];
+  return pages.filter((p) => p !== cover);
+}
+
+/**
+ * An album's blocks with only one part of the book's pages (photo blocks are kept).
+ * Pages are resolved first, so albums that haven't been laid out yet split the same way
+ * as their automatic draft.
+ */
+export function storyPart(
+  album: { blocks: AlbumBlock[]; coverPhotoId: string | null },
+  photos: Record<string, { takenAt: string }>,
+  part: BookPart,
+): AlbumBlock[] {
+  if (part === "all") return album.blocks;
+  const takenAt = Object.fromEntries(Object.entries(photos).map(([id, p]) => [id, p.takenAt]));
+  const pages = bookPartPages(bookPages(album.blocks, takenAt, album.coverPhotoId), part);
+  return [...album.blocks.filter((b) => !isPage(b)), ...pages];
+}
+
 /**
  * Convert an album's blocks for the Story editor: add pages and tidy away the old story-only
  * blocks. Photo groups become plain photos, so every photo stays in the album.
