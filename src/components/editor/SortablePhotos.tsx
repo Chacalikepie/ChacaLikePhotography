@@ -5,18 +5,12 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useEffect, useState } from "react";
 import { reorderSubset } from "@/lib/albums/blocks";
 import type { AlbumBlock, PhotoMap } from "@/lib/albums/types";
 import { PhotoImage } from "@/components/gallery/PhotoImage";
+import { ThumbSizeSlider, thumbGridColumns, useThumbSize } from "./ThumbSize";
 
 const isPhoto = (b: AlbumBlock) => b.type === "PHOTO";
-
-/** Thumbnail size for the Arrange tab, remembered on this computer. */
-const SIZE_KEY = "admin.arrangeThumbSize";
-const SIZE_MIN = 80;
-const SIZE_MAX = 360;
-const SIZE_DEFAULT = 140;
 
 /**
  * Drag to reorder the album's photos (used by the preset layouts). Only PHOTO blocks move;
@@ -36,18 +30,8 @@ export function SortablePhotos({
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  const [size, setSize] = useState(SIZE_DEFAULT);
-  // Read the saved size after mount (the server render can't see localStorage).
-  useEffect(() => {
-    try {
-      const saved = Number(localStorage.getItem(SIZE_KEY));
-      if (saved >= SIZE_MIN && saved <= SIZE_MAX) setSize(saved);
-    } catch { /* private mode: default size */ }
-  }, []);
-  const changeSize = (n: number) => {
-    setSize(n);
-    try { localStorage.setItem(SIZE_KEY, String(n)); } catch { /* private mode: just this visit */ }
-  };
+  // Thumbnail size for the Arrange tab, remembered on this computer.
+  const [size, changeSize] = useThumbSize("admin.arrangeThumbSize");
 
   const items = blocks.filter((b) => isPhoto(b) && b.photoId && photos[b.photoId]);
   const grouped = blocks.filter((b) => b.type === "PHOTO_GROUP").length;
@@ -67,19 +51,11 @@ export function SortablePhotos({
           Drag to reorder. ★ sets the cover.
           {grouped > 0 && " Photos inside Story photo groups are arranged from the Story layout."}
         </p>
-        <label className="flex items-center gap-2">
-          <span className="text-neutral-400">Thumbnail size</span>
-          <input
-            type="range" min={SIZE_MIN} max={SIZE_MAX} step={10}
-            value={size}
-            onChange={(e) => changeSize(Number(e.target.value))}
-            aria-label="Thumbnail size"
-          />
-        </label>
+        <ThumbSizeSlider size={size} onChange={changeSize} />
       </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={items.map((b) => b.id)} strategy={rectSortingStrategy}>
-          <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(${size}px, 100%), 1fr))` }}>
+          <div className="grid gap-2" style={{ gridTemplateColumns: thumbGridColumns(size) }}>
             {items.map((b) => (
               <SortableTile
                 key={b.id}

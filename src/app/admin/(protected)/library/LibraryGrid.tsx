@@ -10,6 +10,7 @@ import { clickSelect, preventShiftTextSelect } from "@/lib/selection";
 import { tagSlug } from "@/lib/tags/normalize";
 import type { TagCount } from "@/lib/tags/queries";
 import { TagInput } from "@/components/tags/TagInput";
+import { ThumbSizeSlider, thumbGridColumns, useThumbSize } from "@/components/editor/ThumbSize";
 import { SpeciesPicker } from "@/components/species/SpeciesPicker";
 import { addSpeciesToPhotos, removeSpeciesFromPhotos } from "@/lib/species/actions";
 import type { SpeciesChoice } from "@/lib/species/types";
@@ -39,6 +40,7 @@ export function LibraryGrid({
   const [busy, startBusy] = useTransition();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [thumbSize, setThumbSize] = useThumbSize("admin.libraryThumbSize");
 
   const ids = [...selected];
   const [tagging, setTagging] = useState(false);
@@ -216,6 +218,7 @@ export function LibraryGrid({
         )}
         {busy && <span className="text-neutral-500">Working…</span>}
         {!busy && notice && <span className="text-emerald-400">{notice}</span>}
+        {!selecting && <div className="ml-auto"><ThumbSizeSlider size={thumbSize} onChange={setThumbSize} /></div>}
       </div>
 
       {groups.map((y) => (
@@ -233,7 +236,7 @@ export function LibraryGrid({
                   </button>
                 )}
               </h3>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
+              <div className="grid gap-2" style={{ gridTemplateColumns: thumbGridColumns(thumbSize) }}>
                 {m.photos.map((p) => (
                   <Tile
                     key={p.id} photo={p} selecting={selecting} selected={selected.has(p.id)}
