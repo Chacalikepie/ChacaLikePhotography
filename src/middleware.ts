@@ -10,7 +10,8 @@ const { auth } = NextAuth(authConfig);
 /**
  * - Public-only deployment (PUBLIC_ONLY=true, e.g. on Vercel): the admin, its APIs and the
  *   PDF print pages don't exist there, so they're "not found" (no login page to attack).
- *   The one exception is /api/revalidate, which the live admin calls after changes.
+ *   The exceptions are /api/revalidate, which the live admin calls after changes, and
+ *   /api/download/…, the lightbox's Download button.
  * - Otherwise: /admin/* needs a session (see authConfig.authorized).
  * - Public pages are cached, and a page that reads the URL's ?query can't be. So filtered
  *   views (/wildlife?group=birds) are rewritten to a path (/wildlife/f/…) that's cached
@@ -22,7 +23,7 @@ export default function middleware(req: NextRequest, ev: NextFetchEvent) {
   const { pathname } = req.nextUrl;
 
   if (/^\/(admin|api|print)(\/|$)/.test(pathname)) {
-    if (pathname === "/api/revalidate") return NextResponse.next();
+    if (pathname === "/api/revalidate" || pathname.startsWith("/api/download/")) return NextResponse.next();
     if (process.env.PUBLIC_ONLY === "true") return new NextResponse("Not found", { status: 404 });
     if (pathname.startsWith("/admin")) return (auth as unknown as NextMiddleware)(req, ev);
     return NextResponse.next();

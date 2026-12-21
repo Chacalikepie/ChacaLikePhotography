@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import Lightbox, { type SlideshowRef } from "yet-another-react-lightbox";
 import Captions from "yet-another-react-lightbox/plugins/captions";
+import Download from "yet-another-react-lightbox/plugins/download";
 import Fullscreen from "yet-another-react-lightbox/plugins/fullscreen";
 import Slideshow from "yet-another-react-lightbox/plugins/slideshow";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
@@ -29,11 +30,18 @@ export function toSlides(photos: PublicPhoto[], captions: Record<string, string 
       alt: p.alt,
       srcSet: p.sources,
       title: p.title ?? undefined,
+      download: downloadFor(p),
       description: opts.details
         ? <PhotoDetails photo={p} caption={caption} tags={opts.tags?.[p.id]} />
         : [caption, formatTakenDate(p.takenAt)].filter(Boolean).join(" · "),
     };
   });
+}
+
+/** The Download button's file: the large web version, named after the title or date taken. */
+function downloadFor(p: PublicPhoto) {
+  const name = p.title?.trim() || `Photo ${p.takenAt.slice(0, 10)}`;
+  return { url: `/api/download/${p.id}?name=${encodeURIComponent(name)}`, filename: `${name}.webp` };
 }
 
 function PhotoDetails({ photo, caption, tags }: { photo: PublicPhoto; caption?: string | null; tags?: string[] }) {
@@ -92,7 +100,7 @@ export function useLightbox(photos: PublicPhoto[], captions?: Record<string, str
         },
       }}
       slides={slides}
-      plugins={[Zoom, Captions, Slideshow, Fullscreen]}
+      plugins={[Zoom, Download, Captions, Slideshow, Fullscreen]}
       slideshow={{ ref: slideshowRef, delay: 4000 }}
       carousel={{ finite: photos.length < 3, preload: 2 }}
       captions={{ descriptionTextAlign: "center", descriptionMaxLines: details ? 8 : 3 }}
