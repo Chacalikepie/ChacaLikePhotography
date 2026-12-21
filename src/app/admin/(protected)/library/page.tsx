@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 export default async function LibraryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ year?: string; month?: string; tag?: string; not?: string; wildlife?: string; species?: string; album?: string; sort?: string }>;
+  searchParams: Promise<{ year?: string; month?: string; tag?: string; not?: string; wildlife?: string; species?: string; album?: string; fav?: string; home?: string; sort?: string }>;
 }) {
-  const { year: yearParam, month: monthParam, tag, not: notParam, wildlife: wildlifeParam, species, album: albumParam, sort: sortParam } = await searchParams;
+  const { year: yearParam, month: monthParam, tag, not: notParam, wildlife: wildlifeParam, species, album: albumParam, fav: favParam, home: homeParam, sort: sortParam } = await searchParams;
   const sort = sortParam === "added" ? "added" : undefined;
   const year = yearParam ? Number(yearParam) || undefined : undefined;
   const monthNum = Number(monthParam);
@@ -21,9 +21,12 @@ export default async function LibraryPage({
   // Excluded tags: comma-separated slugs. A tag can't be both shown and excluded.
   const not = [...new Set((notParam ?? "").split(",").filter((s) => s && s !== tag))];
   const wildlife = wildlifeParam === "yes" || wildlifeParam === "no" ? wildlifeParam : undefined;
-  const album = albumParam === "yes" || albumParam === "no" ? albumParam : undefined;
-  const [photos, years, months, albums, processingCount, tags, wildlifeCount, activeSpecies] = await Promise.all([
-    getLibraryPhotos({ year, month, tag, excludeTags: not, wildlife, species, inAlbum: album, sort }),
+  const yesNo = (v?: string) => (v === "yes" || v === "no" ? v : undefined);
+  const album = yesNo(albumParam);
+  const fav = yesNo(favParam);
+  const home = yesNo(homeParam);
+  const [photos, years, months, albums, processingCount, tags, wildlifeCount, favCount, homeCount, activeSpecies] = await Promise.all([
+    getLibraryPhotos({ year, month, tag, excludeTags: not, wildlife, species, inAlbum: album, favorite: fav, home, sort }),
     getPhotoYears(),
     getPhotoMonths(year),
     db.album.findMany({ select: { id: true, title: true }, orderBy: [{ order: "asc" }, { createdAt: "desc" }] }),
@@ -32,6 +35,8 @@ export default async function LibraryPage({
     db.photo.count({ where: { status: { in: ["PENDING", "PROCESSING"] } } }),
     getAllTags(),
     db.photo.count({ where: { species: { some: {} } } }),
+    db.photo.count({ where: { isFavorite: true } }),
+    db.photo.count({ where: { onHomepage: true } }),
     species ? db.species.findUnique({ where: { slug: species }, select: { id: true, commonName: true } }) : null,
   ]);
   const items: LibraryItem[] = photos.map((p) => ({ ...p, takenAt: p.takenAt.toISOString(), createdAt: p.createdAt.toISOString() }));
@@ -41,8 +46,8 @@ export default async function LibraryPage({
   const excludedTags = tags.filter((t) => not.includes(t.slug));
 
   // Filters combine; each link keeps the others (a species implies wildlife).
-  type Filters = { year?: number; month?: number; tag?: string; not?: string[]; wildlife?: "yes" | "no"; species?: string; album?: "yes" | "no"; sort?: "added" };
-  const current: Filters = { year, month, tag, not, wildlife, species, album, sort };
+  type Filters = { year?: number; month?: number; tag?: string; not?: string[]; wildlife?: "yes" | "no"; species?: string; album?: "yes" | "no"; fav?: "yes" | "no"; home?: "yes" | "no"; sort?: "added" };
+  const current: Filters = { year, month, tag, not, wildlife, species, album, fav, home, sort };
   const href = (change: Partial<Filters>) => {
     const p = { ...current, ...change };
     const q = new URLSearchParams();
@@ -54,6 +59,8 @@ export default async function LibraryPage({
     if (p.species) q.set("species", p.species);
     else if (p.wildlife) q.set("wildlife", p.wildlife);
     if (p.album) q.set("album", p.album);
+    if (p.fav) q.set("fav", p.fav);
+    if (p.home) q.set("home", p.home);
     if (p.sort) q.set("sort", p.sort);
     const s = q.toString();
     return s ? `/admin/library?${s}` : "/admin/library";
@@ -85,6 +92,16 @@ export default async function LibraryPage({
     { label: "No species", href: href({ wildlife: "no", species: undefined }) },
     ...(activeSpecies ? [{ label: activeSpecies.commonName, href: href({ species }) }] : []),
   ];
+  const favOptions: LinkOption[] = [
+    { label: "All", href: href({ fav: undefined }) },
+    { label: `★ Favourites (${favCount})`, href: href({ fav: "yes" }) },
+    { label: "Not favourites", href: href({ fav: "no" }) },
+  ];
+  const homeOptions: LinkOption[] = [
+    { label: "All", href: href({ home: undefined }) },
+    { label: `⌂ On the home page (${homeCount})`, href: href({ home: "yes" }) },
+    { label: "Not on the home page", href: href({ home: "no" }) },
+  ];
   const wildlifeValue = species ? href({ species }) : href({ wildlife, species: undefined });
 
   return (
@@ -103,6 +120,10 @@ export default async function LibraryPage({
           )}
           {album === "no" && <>, not in an album</>}
           {album === "yes" && <>, in an album</>}
+          {fav === "yes" && <>, favourites</>}
+          {fav === "no" && <>, not favourites</>}
+          {home === "yes" && <>, on the home page</>}
+          {home === "no" && <>, not on the home page</>}
         </span>
         {processing && <span className="text-sm text-amber-400">Processing {processingCount}…</span>}
         <nav className="ml-auto flex gap-1 rounded-full border border-neutral-700 p-0.5 text-sm" aria-label="Sort">
@@ -124,6 +145,8 @@ export default async function LibraryPage({
             </div>
           )}
           {albums.length > 0 && <LinkSelect label="Albums" value={href({})} options={albumOptions} />}
+          <LinkSelect label="Favourites" value={href({})} options={favOptions} />
+          <LinkSelect label="Home" value={href({})} options={homeOptions} />
           {wildlifeCount > 0 && (
             <div className="flex items-center gap-2">
               <LinkSelect label="Wildlife" value={wildlifeValue} options={wildlifeOptions} />
@@ -161,7 +184,7 @@ export default async function LibraryPage({
 
       {photos.length === 0 ? (
         <p className="rounded-xl border border-neutral-800 p-10 text-center text-neutral-400">
-          {tag || not.length || year || month || wildlife || species || album ? (
+          {tag || not.length || year || month || wildlife || species || album || fav || home ? (
             <>No photos match. <Link href="/admin/library" className="text-white underline">Clear filters</Link>.</>
           ) : (
             <>No photos yet. <Link href="/admin/upload" className="text-white underline">Upload some</Link>.</>

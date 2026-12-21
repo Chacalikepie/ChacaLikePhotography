@@ -39,6 +39,10 @@ export type LibraryFilter = {
   species?: string; // species slug
   /** "yes": photos in at least one album; "no": photos in none. */
   inAlbum?: "yes" | "no";
+  /** "yes"/"no": only photos that are / aren't favourites. */
+  favorite?: "yes" | "no";
+  /** "yes"/"no": only photos that are / aren't on the home page. */
+  home?: "yes" | "no";
   /** "taken": by capture date (default); "added": most recently uploaded first. */
   sort?: "taken" | "added";
 };
@@ -67,6 +71,8 @@ export async function getLibraryPhotos(filter: LibraryFilter = {}): Promise<Libr
     const ids = await getPhotoIdsInAlbums();
     and.push({ id: filter.inAlbum === "yes" ? { in: ids } : { notIn: ids } });
   }
+  if (filter.favorite) where.isFavorite = filter.favorite === "yes";
+  if (filter.home) where.onHomepage = filter.home === "yes";
   if (and.length) where.AND = and;
 
   const rows = await db.photo.findMany({ where, select: libraryPhoto, orderBy: filter.sort === "added" ? [{ createdAt: "desc" }, { id: "asc" }] : [{ takenAt: "desc" }, { id: "asc" }] });
