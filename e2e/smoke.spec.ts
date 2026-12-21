@@ -265,8 +265,8 @@ test("upload, organize, build an album, publish and export", async ({ page, brow
   await expect(pub.locator(".yarl__container")).toBeVisible();
   await expect(pub.locator(".yarl__slide_description").first()).toContainText(/\d{4} at \d{1,2}:\d{2}/);
   // Download saves the large web version as a file (not the original, not a new tab).
-  const [download] = await Promise.all([pub.waitForEvent("download"), pub.getByRole("button", { name: "Download" }).click()]);
-  expect(download.suggestedFilename()).toMatch(/\.webp$/);
+  const [saved] = await Promise.all([pub.waitForEvent("download"), pub.getByRole("button", { name: "Download" }).click()]);
+  expect(saved.suggestedFilename()).toMatch(/\.webp$/);
   await pub.keyboard.press("Escape");
   await expect(pub.locator(".yarl__container")).toHaveCount(0);
   await expect(pub.getByRole("heading", { name: "Albums" })).toBeAttached();
