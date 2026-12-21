@@ -29,20 +29,31 @@ export type LibraryPhoto = Omit<Prisma.PhotoGetPayload<{ select: typeof libraryP
 
 export type LibraryFilter = {
   year?: number;
+  /** 1–12. With a year, that one month; on its own, that month in every year. */
+  month?: number;
   tag?: string;
   /** Tag slugs to leave out: photos with any of these are hidden. */
   excludeTags?: string[];
   /** "yes": photos with a species; "no": photos without one. */
   wildlife?: "yes" | "no";
   species?: string; // species slug
+  /** "yes": photos in at least one album; "no": photos in none. */
+  inAlbum?: "yes" | "no";
   /** "taken": by capture date (default); "added": most recently uploaded first. */
   sort?: "taken" | "added";
 };
 
 export async function getLibraryPhotos(filter: LibraryFilter = {}): Promise<LibraryPhoto[]> {
-  const where: Prisma.PhotoWhereInput = filter.year
-    ? { takenAt: { gte: new Date(Date.UTC(filter.year, 0, 1)), lt: new Date(Date.UTC(filter.year + 1, 0, 1)) } }
-    : {};
+  const where: Prisma.PhotoWhereInput = {};
+  const and: Prisma.PhotoWhereInput[] = [];
+  const { year, month } = filter;
+  if (year && month) where.takenAt = { gte: new Date(Date.UTC(year, month - 1, 1)), lt: new Date(Date.UTC(year, month, 1)) };
+  else if (year) where.takenAt = { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) };
+  else if (month) {
+    const rows = await db.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Photo" WHERE EXTRACT(MONTH FROM "takenAt") = ${month}`;
+    and.push({ id: { in: rows.map((r) => r.id) } });
+  }
   if (filter.tag || filter.excludeTags?.length) {
     where.tags = {
       ...(filter.tag && { some: { tag: { slug: filter.tag } } }),
@@ -52,6 +63,11 @@ export async function getLibraryPhotos(filter: LibraryFilter = {}): Promise<Libr
   if (filter.species) where.species = { some: { species: { slug: filter.species } } };
   else if (filter.wildlife === "yes") where.species = { some: {} };
   else if (filter.wildlife === "no") where.species = { none: {} };
+  if (filter.inAlbum) {
+    const ids = await getPhotoIdsInAlbums();
+    and.push({ id: filter.inAlbum === "yes" ? { in: ids } : { notIn: ids } });
+  }
+  if (and.length) where.AND = and;
 
   const rows = await db.photo.findMany({ where, select: libraryPhoto, orderBy: filter.sort === "added" ? [{ createdAt: "desc" }, { id: "asc" }] : [{ takenAt: "desc" }, { id: "asc" }] });
   return rows.map(({ variants, tags, species, ...p }) => ({
@@ -68,4 +84,29 @@ export async function getPhotoYears(): Promise<{ year: number; count: number }[]
     SELECT EXTRACT(YEAR FROM "takenAt")::int AS year, COUNT(*) AS count
     FROM "Photo" GROUP BY 1 ORDER BY 1 DESC`;
   return rows.map((r) => ({ year: r.year, count: Number(r.count) }));
+}
+
+/** Months that have photos (in `year`, or across all years), with counts, for the month filter. */
+export async function getPhotoMonths(year?: number): Promise<{ month: number; count: number }[]> {
+  const rows = year
+    ? await db.$queryRaw<{ month: number; count: bigint }[]>`
+        SELECT EXTRACT(MONTH FROM "takenAt")::int AS month, COUNT(*) AS count
+        FROM "Photo" WHERE EXTRACT(YEAR FROM "takenAt") = ${year} GROUP BY 1 ORDER BY 1`
+    : await db.$queryRaw<{ month: number; count: bigint }[]>`
+        SELECT EXTRACT(MONTH FROM "takenAt")::int AS month, COUNT(*) AS count
+        FROM "Photo" GROUP BY 1 ORDER BY 1`;
+  return rows.map((r) => ({ month: r.month, count: Number(r.count) }));
+}
+
+/**
+ * Every photo that appears in some album: as a photo block, or inside a block's photo list
+ * (Story photo groups and pages). Covers alone don't count.
+ */
+export async function getPhotoIdsInAlbums(): Promise<string[]> {
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT "photoId" AS id FROM "AlbumBlock" WHERE "photoId" IS NOT NULL
+    UNION
+    SELECT jsonb_array_elements_text(data->'photoIds') AS id FROM "AlbumBlock"
+    WHERE jsonb_typeof(data->'photoIds') = 'array'`;
+  return rows.map((r) => r.id);
 }
