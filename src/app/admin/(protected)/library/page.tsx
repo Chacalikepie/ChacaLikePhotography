@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { groupByAddedDay, groupByYearMonth } from "@/lib/photos/group";
-import { getLibraryPhotos, getPhotoMonths, getPhotoYears } from "@/lib/photos/queries";
+import { countLibrary, getLibraryPage, getPhotoMonths, getPhotoYears, type LibraryFilter } from "@/lib/photos/queries";
 import { getAllTags } from "@/lib/tags/queries";
 import { AutoRefresh, LinkSelect, type LinkOption } from "./client";
-import { LibraryGrid, type LibraryItem } from "./LibraryGrid";
+import { LibraryGrid } from "./LibraryGrid";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +24,10 @@ export default async function LibraryPage({
   const album = yesNo(albumParam);
   const fav = yesNo(favParam);
   const home = yesNo(homeParam);
-  const [photos, years, months, albums, processingCount, tags, wildlifeCount, favCount, homeCount, activeSpecies] = await Promise.all([
-    getLibraryPhotos({ year, month, tag, excludeTags: not, wildlife, species, inAlbum: album, favorite: fav, home, sort }),
+  const filter: LibraryFilter = { year, month, tag, excludeTags: not, wildlife, species, inAlbum: album, favorite: fav, home, sort };
+  const [photos, counts, years, months, albums, processingCount, tags, wildlifeCount, favCount, homeCount, activeSpecies] = await Promise.all([
+    getLibraryPage(filter),
+    countLibrary(filter),
     getPhotoYears(),
     getPhotoMonths(year),
     db.album.findMany({ select: { id: true, title: true }, orderBy: [{ order: "asc" }, { createdAt: "desc" }] }),
@@ -39,8 +40,6 @@ export default async function LibraryPage({
     db.photo.count({ where: { onHomepage: true } }),
     species ? db.species.findUnique({ where: { slug: species }, select: { id: true, commonName: true } }) : null,
   ]);
-  const items: LibraryItem[] = photos.map((p) => ({ ...p, takenAt: p.takenAt.toISOString(), createdAt: p.createdAt.toISOString() }));
-  const groups = sort === "added" ? groupByAddedDay(items) : groupByYearMonth(items);
   const processing = processingCount > 0;
   const activeTag = tag ? tags.find((t) => t.slug === tag) : undefined;
   const excludedTags = tags.filter((t) => not.includes(t.slug));
@@ -110,7 +109,7 @@ export default async function LibraryPage({
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">Library</h1>
         <span className="text-sm text-neutral-400">
-          {photos.length} photos{activeTag && <> tagged <span className="text-white">{activeTag.name}</span></>}
+          {counts.total} photo{counts.total === 1 ? "" : "s"}{activeTag && <> tagged <span className="text-white">{activeTag.name}</span></>}
           {excludedTags.length > 0 && <>, not <span className="text-white">{excludedTags.map((t) => t.name).join(", ")}</span></>}
           {activeSpecies && <> of <span className="text-white">{activeSpecies.commonName}</span></>}
           {(year || month) && (
@@ -182,7 +181,7 @@ export default async function LibraryPage({
         )}
       </div>
 
-      {photos.length === 0 ? (
+      {counts.total === 0 ? (
         <p className="rounded-xl border border-neutral-800 p-10 text-center text-neutral-400">
           {tag || not.length || year || month || wildlife || species || album || fav || home ? (
             <>No photos match. <Link href="/admin/library" className="text-white underline">Clear filters</Link>.</>
@@ -191,7 +190,12 @@ export default async function LibraryPage({
           )}
         </p>
       ) : (
-        <LibraryGrid groups={groups} albums={albums} tags={tags} groupNoun={sort === "added" ? "day" : "month"} />
+        <LibraryGrid
+          // A new filter starts a fresh list; a refresh (after an edit) keeps what's loaded.
+          key={JSON.stringify(filter)}
+          filter={filter} firstPage={photos} total={counts.total} groupCounts={counts.groups}
+          albums={albums} tags={tags} groupNoun={sort === "added" ? "day" : "month"}
+        />
       )}
     </div>
   );

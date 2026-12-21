@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { addPhotosToAlbum, createAlbum } from "@/lib/albums/actions";
 import { deletePhotos, setPhotoFlags } from "@/lib/photos/actions";
 import { addTagsToPhotos, removeTagFromPhotos } from "@/lib/tags/actions";
@@ -14,21 +14,29 @@ import { ThumbSizeSlider, thumbGridColumns, useThumbSize } from "@/components/ed
 import { SpeciesPicker } from "@/components/species/SpeciesPicker";
 import { addSpeciesToPhotos, removeSpeciesFromPhotos } from "@/lib/species/actions";
 import type { SpeciesChoice } from "@/lib/species/types";
-import type { YearGroup } from "@/lib/photos/group";
-import type { LibraryPhoto } from "@/lib/photos/queries";
+import { groupByAddedDay, groupByYearMonth } from "@/lib/photos/group";
+import { loadLibraryGroupIds, loadLibraryPage } from "@/lib/photos/libraryActions";
+import type { LibraryFilter, LibraryItem } from "@/lib/photos/queries";
 import { RetryButton } from "./client";
 
-export type LibraryItem = Omit<LibraryPhoto, "takenAt" | "createdAt"> & { takenAt: string; createdAt: string };
+export type { LibraryItem };
 
 /**
  * Date-grouped library grid. Click a photo to edit it, or switch to Select for bulk actions.
  * Shift-click selects every photo between the last one clicked and this one (and shift-clicking
  * outside Select mode starts selecting).
+ *
+ * Photos load a page at a time as you scroll, so a library of thousands opens quickly. Counts
+ * and "Select month" cover every matching photo, loaded or not.
  */
 export function LibraryGrid({
-  groups, albums, tags, groupNoun = "month",
+  filter, firstPage, total, groupCounts, albums, tags, groupNoun = "month",
 }: {
-  groups: YearGroup<LibraryItem>[];
+  filter: LibraryFilter;
+  firstPage: LibraryItem[];
+  /** Matching photos in all, and per month (or upload day) key. */
+  total: number;
+  groupCounts: Record<string, number>;
   albums: { id: string; title: string }[];
   tags: TagCount[];
   /** What each sub-group is: a month taken (default) or an upload day ("Recently added"). */
@@ -47,7 +55,55 @@ export function LibraryGrid({
   const [newTags, setNewTags] = useState<string[]>([]);
   const [naming, setNaming] = useState(false); // the "Species…" panel
   const [newSpecies, setNewSpecies] = useState<SpeciesChoice[]>([]);
-  const items = useMemo(() => groups.flatMap((y) => y.months.flatMap((m) => m.photos)), [groups]);
+  // The photos loaded so far, in display order.
+  const [items, setItems] = useState(firstPage);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const groups = useMemo(() => (filter.sort === "added" ? groupByAddedDay(items) : groupByYearMonth(items)), [items, filter.sort]);
+  const yearCount = (year: number) =>
+    Object.entries(groupCounts).reduce((n, [key, c]) => (key.startsWith(`${year}-`) ? n + c : n), 0);
+
+  // After an edit or while uploads process, the page refreshes with a new first page: reload
+  // everything loaded so far, so photos further down reflect the change too.
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return; }
+    const loaded = itemsRef.current.length;
+    if (loaded <= firstPage.length) setItems(firstPage);
+    else loadLibraryPage(filter, 0, loaded).then(setItems);
+    setGroupIds({}); // counts may have changed
+  }, [firstPage, filter]);
+
+  // Load the next page when the end of the grid comes within a couple of screens.
+  const loadingMore = useRef(false);
+  const [loadError, setLoadError] = useState(false);
+  const loadMore = useCallback(async () => {
+    if (loadingMore.current || itemsRef.current.length >= total) return;
+    loadingMore.current = true;
+    try {
+      const more = await loadLibraryPage(filter, itemsRef.current.length);
+      setItems((cur) => {
+        const have = new Set(cur.map((p) => p.id));
+        return [...cur, ...more.filter((p) => !have.has(p.id))];
+      });
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    } finally {
+      loadingMore.current = false;
+    }
+  }, [filter, total]);
+  const sentinel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => entries[0].isIntersecting && loadMore(), { rootMargin: "1500px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [loadMore, items.length]);
+
+  // Every photo id in a group, fetched when its "Select month" is first used.
+  const [groupIds, setGroupIds] = useState<Record<string, string[]>>({});
   // Tags that at least one selected photo has, for "Remove tag…".
   const selectedTags = useMemo(() => {
     const slugs = new Set(items.filter((p) => selected.has(p.id)).flatMap((p) => p.tags.map(tagSlug)));
@@ -72,13 +128,27 @@ export function LibraryGrid({
     setSelected(new Set([id]));
     anchor.current = id;
   };
-  const selectMany = (list: LibraryItem[]) =>
+  /** The group's ids if they're all known: fetched earlier, or all loaded. */
+  const knownIds = (key: string, loaded: LibraryItem[]) =>
+    groupIds[key] ?? (loaded.length >= (groupCounts[key] ?? 0) ? loaded.map((p) => p.id) : null);
+  const allSelected = (key: string, loaded: LibraryItem[]) => {
+    const ids = knownIds(key, loaded);
+    return !!ids?.length && ids.every((id) => selected.has(id));
+  };
+  const selectGroup = async (key: string, loaded: LibraryItem[]) => {
+    let ids = knownIds(key, loaded);
+    if (!ids) {
+      ids = await loadLibraryGroupIds(filter, key);
+      setGroupIds((g) => ({ ...g, [key]: ids! }));
+    }
+    const list = ids;
     setSelected((s) => {
-      const all = list.every((p) => s.has(p.id));
+      const all = list.every((id) => s.has(id));
       const n = new Set(s);
-      list.forEach((p) => (all ? n.delete(p.id) : n.add(p.id)));
+      list.forEach((id) => (all ? n.delete(id) : n.add(id)));
       return n;
     });
+  };
 
   const run = (fn: () => Promise<unknown>, done?: string) =>
     startBusy(async () => {
@@ -224,15 +294,15 @@ export function LibraryGrid({
       {groups.map((y) => (
         <section key={y.year} className="space-y-6">
           <h2 className="text-xl font-semibold">
-            {y.year} <span className="text-sm font-normal text-neutral-500">{y.count} photos</span>
+            {y.year} <span className="text-sm font-normal text-neutral-500">{yearCount(y.year) || y.count} photos</span>
           </h2>
           {y.months.map((m) => (
             <div key={m.key} className="space-y-2">
               <h3 className="flex items-center gap-3 text-sm font-medium text-neutral-400">
-                {m.label} · {m.photos.length}
+                {m.label} · {groupCounts[m.key] ?? m.photos.length}
                 {selecting && (
-                  <button onClick={() => selectMany(m.photos)} className="text-xs text-neutral-500 underline hover:text-white">
-                    {m.photos.every((p) => selected.has(p.id)) ? `Deselect ${groupNoun}` : `Select ${groupNoun}`}
+                  <button onClick={() => selectGroup(m.key, m.photos)} className="text-xs text-neutral-500 underline hover:text-white">
+                    {allSelected(m.key, m.photos) ? `Deselect ${groupNoun}` : `Select ${groupNoun}`}
                   </button>
                 )}
               </h3>
@@ -249,6 +319,16 @@ export function LibraryGrid({
           ))}
         </section>
       ))}
+
+      {items.length < total && (
+        <div ref={sentinel} className="py-6 text-center text-sm text-neutral-500">
+          {loadError ? (
+            <button onClick={loadMore} className="underline hover:text-white">Couldn&rsquo;t load more photos. Try again</button>
+          ) : (
+            <>Loading more… ({items.length} of {total})</>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { publicUrl } from "@/lib/s3";
 
@@ -47,41 +47,97 @@ export type LibraryFilter = {
   sort?: "taken" | "added";
 };
 
-export async function getLibraryPhotos(filter: LibraryFilter = {}): Promise<LibraryPhoto[]> {
-  const where: Prisma.PhotoWhereInput = {};
-  const and: Prisma.PhotoWhereInput[] = [];
-  const { year, month } = filter;
-  if (year && month) where.takenAt = { gte: new Date(Date.UTC(year, month - 1, 1)), lt: new Date(Date.UTC(year, month, 1)) };
-  else if (year) where.takenAt = { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) };
-  else if (month) {
-    const rows = await db.$queryRaw<{ id: string }[]>`
-      SELECT id FROM "Photo" WHERE EXTRACT(MONTH FROM "takenAt") = ${month}`;
-    and.push({ id: { in: rows.map((r) => r.id) } });
-  }
-  if (filter.tag || filter.excludeTags?.length) {
-    where.tags = {
-      ...(filter.tag && { some: { tag: { slug: filter.tag } } }),
-      ...(filter.excludeTags?.length && { none: { tag: { slug: { in: filter.excludeTags } } } }),
-    };
-  }
-  if (filter.species) where.species = { some: { species: { slug: filter.species } } };
-  else if (filter.wildlife === "yes") where.species = { some: {} };
-  else if (filter.wildlife === "no") where.species = { none: {} };
-  if (filter.inAlbum) {
-    const ids = await getPhotoIdsInAlbums();
-    and.push({ id: filter.inAlbum === "yes" ? { in: ids } : { notIn: ids } });
-  }
-  if (filter.favorite) where.isFavorite = filter.favorite === "yes";
-  if (filter.home) where.onHomepage = filter.home === "yes";
-  if (and.length) where.AND = and;
+/** A library photo as sent to the browser (dates as ISO strings). */
+export type LibraryItem = Omit<LibraryPhoto, "takenAt" | "createdAt"> & { takenAt: string; createdAt: string };
 
-  const rows = await db.photo.findMany({ where, select: libraryPhoto, orderBy: filter.sort === "added" ? [{ createdAt: "desc" }, { id: "asc" }] : [{ takenAt: "desc" }, { id: "asc" }] });
-  return rows.map(({ variants, tags, species, ...p }) => ({
-    ...p,
-    tags: tags.map((t) => t.tag.name),
-    species: species.map((s) => s.species),
-    thumbUrl: variants[0] ? publicUrl(variants[0].key) : null,
-  }));
+/** How many photos the library shows at first, and loads each time you scroll near the end. */
+export const LIBRARY_PAGE_SIZE = 240;
+
+/** Every photo in some album: as a photo block, or in a block's photo list (Story groups, pages). Covers alone don't count. */
+const IN_ALBUM = Prisma.sql`
+  SELECT "photoId" FROM "AlbumBlock" WHERE "photoId" IS NOT NULL
+  UNION
+  SELECT jsonb_array_elements_text(data->'photoIds') FROM "AlbumBlock" WHERE jsonb_typeof(data->'photoIds') = 'array'`;
+
+/** This computer's time zone: "Recently added" groups photos by the local day they were uploaded. */
+const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/**
+ * The library's group key for a photo, matching lib/photos/group.ts: "YYYY-MM" taken (wall-clock,
+ * stored as UTC) or "YYYY-MM-DD" added (a real instant, shown in local time).
+ */
+const groupKeySql = (sort: LibraryFilter["sort"]) =>
+  sort === "added"
+    ? Prisma.sql`to_char((p."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${localZone()}, 'YYYY-MM-DD')`
+    : Prisma.sql`to_char(p."takenAt", 'YYYY-MM')`;
+
+const ymd = (y: number, m: number) => `${y}-${String(m).padStart(2, "0")}-01`;
+
+/** The filter as one SQL condition on "Photo" p, so any library size is a single query. */
+function libraryWhere(f: LibraryFilter, group?: string): Prisma.Sql {
+  const c: Prisma.Sql[] = [Prisma.sql`TRUE`];
+  const { year, month } = f;
+  if (year && month) {
+    c.push(Prisma.sql`p."takenAt" >= ${ymd(year, month)}::timestamp AND p."takenAt" < ${ymd(month === 12 ? year + 1 : year, month === 12 ? 1 : month + 1)}::timestamp`);
+  } else if (year) {
+    c.push(Prisma.sql`p."takenAt" >= ${ymd(year, 1)}::timestamp AND p."takenAt" < ${ymd(year + 1, 1)}::timestamp`);
+  } else if (month) {
+    c.push(Prisma.sql`EXTRACT(MONTH FROM p."takenAt") = ${month}`);
+  }
+  if (f.tag) {
+    c.push(Prisma.sql`EXISTS (SELECT 1 FROM "PhotoTag" pt JOIN "Tag" t ON t.id = pt."tagId" WHERE pt."photoId" = p.id AND t.slug = ${f.tag})`);
+  }
+  if (f.excludeTags?.length) {
+    c.push(Prisma.sql`NOT EXISTS (SELECT 1 FROM "PhotoTag" pt JOIN "Tag" t ON t.id = pt."tagId" WHERE pt."photoId" = p.id AND t.slug = ANY(${f.excludeTags}::text[]))`);
+  }
+  if (f.species) {
+    c.push(Prisma.sql`EXISTS (SELECT 1 FROM "PhotoSpecies" ps JOIN "Species" s ON s.id = ps."speciesId" WHERE ps."photoId" = p.id AND s.slug = ${f.species})`);
+  } else if (f.wildlife) {
+    const has = Prisma.sql`EXISTS (SELECT 1 FROM "PhotoSpecies" ps WHERE ps."photoId" = p.id)`;
+    c.push(f.wildlife === "yes" ? has : Prisma.sql`NOT ${has}`);
+  }
+  if (f.inAlbum === "yes") c.push(Prisma.sql`p.id IN (${IN_ALBUM})`);
+  if (f.inAlbum === "no") c.push(Prisma.sql`p.id NOT IN (${IN_ALBUM})`);
+  if (f.favorite) c.push(Prisma.sql`p."isFavorite" = ${f.favorite === "yes"}`);
+  if (f.home) c.push(Prisma.sql`p."onHomepage" = ${f.home === "yes"}`);
+  if (group) c.push(Prisma.sql`${groupKeySql(f.sort)} = ${group}`);
+  return Prisma.join(c, " AND ");
+}
+
+/** One page of the library, in display order. */
+export async function getLibraryPage(filter: LibraryFilter, offset = 0, limit = LIBRARY_PAGE_SIZE): Promise<LibraryItem[]> {
+  const order = filter.sort === "added" ? Prisma.sql`p."createdAt" DESC, p.id ASC` : Prisma.sql`p."takenAt" DESC, p.id ASC`;
+  const page = await db.$queryRaw<{ id: string }[]>`
+    SELECT p.id FROM "Photo" p WHERE ${libraryWhere(filter)} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`;
+  const ids = page.map((r) => r.id);
+  if (!ids.length) return [];
+  const rows = await db.photo.findMany({ where: { id: { in: ids } }, select: libraryPhoto });
+  const at = new Map(ids.map((id, i) => [id, i]));
+  return rows
+    .sort((a, b) => at.get(a.id)! - at.get(b.id)!)
+    .map(({ variants, tags, species, takenAt, createdAt, ...p }) => ({
+      ...p,
+      takenAt: takenAt.toISOString(),
+      createdAt: createdAt.toISOString(),
+      tags: tags.map((t) => t.tag.name),
+      species: species.map((s) => s.species),
+      thumbUrl: variants[0] ? publicUrl(variants[0].key) : null,
+    }));
+}
+
+/** How many photos match, in total and per group ("YYYY-MM" or, sorted by added, "YYYY-MM-DD"). */
+export async function countLibrary(filter: LibraryFilter): Promise<{ total: number; groups: Record<string, number> }> {
+  const rows = await db.$queryRaw<{ key: string; count: bigint }[]>`
+    SELECT ${groupKeySql(filter.sort)} AS key, COUNT(*) AS count FROM "Photo" p WHERE ${libraryWhere(filter)} GROUP BY 1`;
+  const groups = Object.fromEntries(rows.map((r) => [r.key, Number(r.count)]));
+  return { total: rows.reduce((n, r) => n + Number(r.count), 0), groups };
+}
+
+/** Every matching photo id in one group, for "Select month"/"Select day" (including ones not loaded yet). */
+export async function getLibraryGroupIds(filter: LibraryFilter, group: string): Promise<string[]> {
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT p.id FROM "Photo" p WHERE ${libraryWhere(filter, group)}`;
+  return rows.map((r) => r.id);
 }
 
 /** Years that have photos, with counts, for the library's year filter. */
@@ -102,17 +158,4 @@ export async function getPhotoMonths(year?: number): Promise<{ month: number; co
         SELECT EXTRACT(MONTH FROM "takenAt")::int AS month, COUNT(*) AS count
         FROM "Photo" GROUP BY 1 ORDER BY 1`;
   return rows.map((r) => ({ month: r.month, count: Number(r.count) }));
-}
-
-/**
- * Every photo that appears in some album: as a photo block, or inside a block's photo list
- * (Story photo groups and pages). Covers alone don't count.
- */
-export async function getPhotoIdsInAlbums(): Promise<string[]> {
-  const rows = await db.$queryRaw<{ id: string }[]>`
-    SELECT "photoId" AS id FROM "AlbumBlock" WHERE "photoId" IS NOT NULL
-    UNION
-    SELECT jsonb_array_elements_text(data->'photoIds') AS id FROM "AlbumBlock"
-    WHERE jsonb_typeof(data->'photoIds') = 'array'`;
-  return rows.map((r) => r.id);
 }
