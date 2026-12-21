@@ -38,20 +38,24 @@ export function PagePhotoPicker({
           <h2 className="mr-auto text-lg font-semibold">{max === 1 ? "Choose a photo" : `Choose up to ${max} photos`}</h2>
           <span className="text-sm text-neutral-400">From this album</span>
         </div>
-        <div className="grid flex-1 grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-1.5 overflow-y-auto p-4">
-          {pool.map((p) => {
-            const n = chosen.indexOf(p.id);
-            return (
-              <button key={p.id} onClick={() => toggle(p.id)} className={`relative aspect-square overflow-hidden rounded ${n >= 0 ? "ring-2 ring-white" : ""}`}>
-                <PhotoImage photo={p} sizes="130px" className="h-full w-full object-cover" />
-                {n >= 0 && (
-                  <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs font-medium text-black">
-                    {max === 1 ? "✓" : n + 1}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        {/* The scrolling box is separate from the grid: a height-limited grid squeezes its rows,
+            and the square tiles then overlap. */}
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-1.5">
+            {pool.map((p) => {
+              const n = chosen.indexOf(p.id);
+              return (
+                <button key={p.id} onClick={() => toggle(p.id)} className={`relative aspect-square overflow-hidden rounded ${n >= 0 ? "ring-2 ring-white" : ""}`}>
+                  <PhotoImage photo={p} sizes="130px" className="h-full w-full object-cover" />
+                  {n >= 0 && (
+                    <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs font-medium text-black">
+                      {max === 1 ? "✓" : n + 1}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
         {max > 1 && (
           <div className="flex items-center justify-end gap-3 border-t border-neutral-800 p-4 text-sm">
