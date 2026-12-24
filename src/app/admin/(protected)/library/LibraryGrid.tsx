@@ -60,6 +60,9 @@ export function LibraryGrid({
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const groups = useMemo(() => (filter.sort === "added" ? groupByAddedDay(items) : groupByYearMonth(items)), [items, filter.sort]);
+  const [collapsed, toggleCollapsed] = useCollapsed(`admin.libraryCollapsed.${filter.sort === "added" ? "added" : "taken"}`);
+  const yearKey = (year: number) => `year:${year}`;
+  const isOpen = (year: number, monthKey?: string) => !collapsed.has(yearKey(year)) && (!monthKey || !collapsed.has(monthKey));
   const yearCount = (year: number) =>
     Object.entries(groupCounts).reduce((n, [key, c]) => (key.startsWith(`${year}-`) ? n + c : n), 0);
 
@@ -115,7 +118,12 @@ export function LibraryGrid({
     for (const p of items) if (selected.has(p.id)) for (const s of p.species) m.set(s.id, s.commonName);
     return [...m].map(([id, commonName]) => ({ id, commonName })).sort((a, b) => a.commonName.localeCompare(b.commonName));
   }, [items, selected]);
-  const order = useMemo(() => items.map((p) => p.id), [items]);
+  // Shift-click ranges only run over photos you can see, not ones in collapsed sections.
+  const order = useMemo(
+    () => groups.flatMap((y) => y.months.filter((m) => isOpen(y.year, m.key)).flatMap((m) => m.photos.map((p) => p.id))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [groups, collapsed],
+  );
   const anchor = useRef<string | null>(null);
   const clickPhoto = (id: string, shift: boolean) => {
     const from = shift ? anchor.current : null;
@@ -294,27 +302,43 @@ export function LibraryGrid({
       {groups.map((y) => (
         <section key={y.year} className="space-y-6">
           <h2 className="text-xl font-semibold">
-            {y.year} <span className="text-sm font-normal text-neutral-500">{yearCount(y.year) || y.count} photos</span>
+            <button
+              onClick={() => toggleCollapsed(yearKey(y.year))}
+              aria-expanded={isOpen(y.year)}
+              className="flex items-baseline gap-2 hover:text-white"
+            >
+              <Chevron open={isOpen(y.year)} />
+              {y.year} <span className="text-sm font-normal text-neutral-500">{yearCount(y.year) || y.count} photos</span>
+            </button>
           </h2>
-          {y.months.map((m) => (
+          {isOpen(y.year) && y.months.map((m) => (
             <div key={m.key} className="space-y-2">
               <h3 className="flex items-center gap-3 text-sm font-medium text-neutral-400">
-                {m.label} · {groupCounts[m.key] ?? m.photos.length}
+                <button
+                  onClick={() => toggleCollapsed(m.key)}
+                  aria-expanded={isOpen(y.year, m.key)}
+                  className="flex items-baseline gap-2 hover:text-white"
+                >
+                  <Chevron open={isOpen(y.year, m.key)} />
+                  {m.label} · {groupCounts[m.key] ?? m.photos.length}
+                </button>
                 {selecting && (
                   <button onClick={() => selectGroup(m.key, m.photos)} className="text-xs text-neutral-500 underline hover:text-white">
                     {allSelected(m.key, m.photos) ? `Deselect ${groupNoun}` : `Select ${groupNoun}`}
                   </button>
                 )}
               </h3>
-              <div className="grid gap-2" style={{ gridTemplateColumns: thumbGridColumns(thumbSize) }}>
-                {m.photos.map((p) => (
-                  <Tile
-                    key={p.id} photo={p} selecting={selecting} selected={selected.has(p.id)}
-                    onSelect={(shift) => clickPhoto(p.id, shift)}
-                    onShiftOpen={() => startSelecting(p.id)}
-                  />
-                ))}
-              </div>
+              {isOpen(y.year, m.key) && (
+                <div className="grid gap-2" style={{ gridTemplateColumns: thumbGridColumns(thumbSize) }}>
+                  {m.photos.map((p) => (
+                    <Tile
+                      key={p.id} photo={p} selecting={selecting} selected={selected.has(p.id)}
+                      onSelect={(shift) => clickPhoto(p.id, shift)}
+                      onShiftOpen={() => startSelecting(p.id)}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </section>
@@ -331,6 +355,30 @@ export function LibraryGrid({
       )}
     </div>
   );
+}
+
+/** Which years and months are collapsed, remembered in this browser (per sort, as the groups differ). */
+function useCollapsed(storageKey: string) {
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  // Read after mount (the server render can't see localStorage).
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+      setCollapsed(new Set(Array.isArray(saved) ? saved.filter((k) => typeof k === "string") : []));
+    } catch { setCollapsed(new Set()); }
+  }, [storageKey]);
+  const toggle = (key: string) =>
+    setCollapsed((c) => {
+      const n = new Set(c);
+      if (!n.delete(key)) n.add(key);
+      try { localStorage.setItem(storageKey, JSON.stringify([...n])); } catch { /* private mode: just this visit */ }
+      return n;
+    });
+  return [collapsed, toggle] as const;
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return <span aria-hidden className={`inline-block w-3 text-neutral-500 transition-transform ${open ? "rotate-90" : ""}`}>▸</span>;
 }
 
 function ToolbarButton({ children, onClick, disabled, danger }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; danger?: boolean }) {
