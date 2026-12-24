@@ -136,7 +136,7 @@ function SnappingBook({
           ref={(el) => { refs.current[i] = el; }}
           data-index={i}
           aria-label={`Page ${i + 1} of ${pages.length}`}
-          className="h-svh w-full snap-start overflow-hidden [scroll-snap-stop:always]"
+          className="h-dvh w-full snap-start overflow-hidden [scroll-snap-stop:always]"
         >
           <BookPage page={page} photos={photos} album={album} paper={paper} mode="web" onOpen={onOpen} />
         </section>

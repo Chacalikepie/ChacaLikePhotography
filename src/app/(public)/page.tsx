@@ -116,7 +116,7 @@ function Hero({
   const same = landscape.id === portrait.id;
   return (
     // Break out of the page's max-width and top padding to fill the whole viewport.
-    <section className="relative left-1/2 -mt-8 h-[100svh] w-screen -translate-x-1/2 snap-start overflow-hidden bg-neutral-900">
+    <section className="relative left-1/2 -mt-8 h-dvh w-screen -translate-x-1/2 snap-start overflow-hidden bg-neutral-900">
       <HeroPhoto landscape={landscape} portrait={portrait} tags={tags} />
       {/* Text over a photo: always a dark fade and white type, in either theme (keep-palette). */}
       <div className="keep-palette pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/60 to-transparent" />
