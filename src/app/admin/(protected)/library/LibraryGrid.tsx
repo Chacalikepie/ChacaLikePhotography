@@ -21,6 +21,9 @@ import { RetryButton } from "./client";
 
 export type { LibraryItem };
 
+/** The "Add to album…" choice that makes a new album on Apply. */
+const NEW_ALBUM = "__new";
+
 /**
  * Date-grouped library grid. Click a photo to edit it, or switch to Select for bulk actions.
  * Shift-click selects every photo between the last one clicked and this one (and shift-clicking
@@ -51,10 +54,17 @@ export function LibraryGrid({
   const [thumbSize, setThumbSize] = useThumbSize("admin.libraryThumbSize");
 
   const ids = [...selected];
-  const [tagging, setTagging] = useState(false);
+  // Changes picked in the toolbar, all saved together by Apply. undefined = leave as is.
+  const [favourite, setFavourite] = useState<boolean | undefined>(undefined);
+  const [home, setHome] = useState<boolean | undefined>(undefined);
+  const [visible, setVisible] = useState<boolean | undefined>(undefined);
+  const [album, setAlbum] = useState<string | null>(null); // an album id, or NEW_ALBUM
   const [newTags, setNewTags] = useState<string[]>([]);
-  const [naming, setNaming] = useState(false); // the "Species…" panel
   const [newSpecies, setNewSpecies] = useState<SpeciesChoice[]>([]);
+  const [dropTags, setDropTags] = useState<TagCount[]>([]);
+  const [dropSpecies, setDropSpecies] = useState<{ id: string; commonName: string }[]>([]);
+  const [tagging, setTagging] = useState(false); // the "Tag…" field
+  const [naming, setNaming] = useState(false); // the "Species…" field
   // The photos loaded so far, in display order.
   const [items, setItems] = useState(firstPage);
   const itemsRef = useRef(items);
@@ -165,7 +175,50 @@ export function LibraryGrid({
       router.refresh();
     });
 
-  const exitSelect = () => { setSelecting(false); setSelected(new Set()); setConfirmDelete(false); setTagging(false); setNaming(false); anchor.current = null; };
+  const clearSelection = () => { setSelected(new Set()); anchor.current = null; };
+  const clearPending = () => {
+    setFavourite(undefined); setHome(undefined); setVisible(undefined); setAlbum(null);
+    setNewTags([]); setNewSpecies([]); setDropTags([]); setDropSpecies([]);
+    setTagging(false); setNaming(false);
+  };
+  const exitSelect = () => { setSelecting(false); clearSelection(); setConfirmDelete(false); clearPending(); };
+  const toggle = <T,>(set: (f: (v: T | undefined) => T | undefined) => void, v: T) => set((cur) => (cur === v ? undefined : v));
+
+  // Everything Apply will do, each with a way to drop it (the chips under the toolbar).
+  const albumTitle = album === NEW_ALBUM ? "a new album" : albums.find((a) => a.id === album)?.title;
+  const pending: { key: string; label: string; undo: () => void }[] = [
+    ...(favourite !== undefined ? [{ key: "fav", label: favourite ? "★ Favourite" : "☆ Unfavourite", undo: () => setFavourite(undefined) }] : []),
+    ...(home !== undefined ? [{ key: "home", label: home ? "⌂ On the home page" : "Off the home page", undo: () => setHome(undefined) }] : []),
+    ...(visible !== undefined ? [{ key: "vis", label: visible ? "Show on the public site" : "Hide from the public site", undo: () => setVisible(undefined) }] : []),
+    ...newTags.map((t) => ({ key: `+t:${t}`, label: `+ tag ${t}`, undo: () => setNewTags((x) => x.filter((y) => y !== t)) })),
+    ...dropTags.map((t) => ({ key: `-t:${t.id}`, label: `− tag ${t.name}`, undo: () => setDropTags((x) => x.filter((y) => y.id !== t.id)) })),
+    ...newSpecies.map((sp) => ({ key: `+s:${sp.key}`, label: `+ ${sp.label}`, undo: () => setNewSpecies((x) => x.filter((y) => y.key !== sp.key)) })),
+    ...dropSpecies.map((sp) => ({ key: `-s:${sp.id}`, label: `− ${sp.commonName}`, undo: () => setDropSpecies((x) => x.filter((y) => y.id !== sp.id)) })),
+    ...(album ? [{ key: "album", label: `Add to ${albumTitle}`, undo: () => setAlbum(null) }] : []),
+  ];
+  const apply = () => {
+    const n = ids.length;
+    const done = `Applied ${pending.length} change${pending.length === 1 ? "" : "s"} to ${n} photo${n === 1 ? "" : "s"}`;
+    const chosenAlbum = album;
+    run(async () => {
+      if (favourite !== undefined || home !== undefined || visible !== undefined) {
+        await setPhotoFlags(ids, { isFavorite: favourite, onHomepage: home, isPublic: visible });
+      }
+      if (newTags.length) await addTagsToPhotos(ids, newTags);
+      for (const t of dropTags) await removeTagFromPhotos(ids, t.id);
+      if (newSpecies.length) await addSpeciesToPhotos(ids, newSpecies.map((x) => x.ref));
+      for (const sp of dropSpecies) await removeSpeciesFromPhotos(ids, sp.id);
+      if (chosenAlbum && chosenAlbum !== NEW_ALBUM) await addPhotosToAlbum(chosenAlbum, ids);
+      clearPending();
+      clearSelection(); // ready for the next batch
+      if (chosenAlbum === NEW_ALBUM) {
+        const fd = new FormData();
+        fd.set("title", "New album");
+        ids.forEach((id) => fd.append("photoIds", id));
+        await createAlbum(fd); // last: it goes to the new album's editor
+      }
+    }, done);
+  };
 
   return (
     <div className="space-y-6">
@@ -177,63 +230,55 @@ export function LibraryGrid({
           <>
             <span className="mr-2 font-medium">{selected.size} selected</span>
             <span className="mr-2 hidden text-xs text-neutral-500 lg:inline">Shift-click to select a range</span>
-            <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isFavorite: true }), "Marked as favourites")}>★ Favourite</ToolbarButton>
-            <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isFavorite: false }))}>☆ Unfavourite</ToolbarButton>
-            <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { onHomepage: true }), "Added to the home page")}>⌂ Home</ToolbarButton>
-            <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { onHomepage: false }), "Removed from the home page")}>Off home</ToolbarButton>
-            <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isPublic: false }), "Hidden from the public site")}>Hide</ToolbarButton>
-            <ToolbarButton disabled={!ids.length || busy} onClick={() => run(() => setPhotoFlags(ids, { isPublic: true }), "Shown on the public site")}>Show</ToolbarButton>
+            {/* Nothing below saves until Apply (except Delete). Click a highlighted one again to drop it. */}
+            <ToolbarButton disabled={busy} active={favourite === true} onClick={() => toggle(setFavourite, true)}>★ Favourite</ToolbarButton>
+            <ToolbarButton disabled={busy} active={favourite === false} onClick={() => toggle(setFavourite, false)}>☆ Unfavourite</ToolbarButton>
+            <ToolbarButton disabled={busy} active={home === true} onClick={() => toggle(setHome, true)}>⌂ Home</ToolbarButton>
+            <ToolbarButton disabled={busy} active={home === false} onClick={() => toggle(setHome, false)}>Off home</ToolbarButton>
+            <ToolbarButton disabled={busy} active={visible === false} onClick={() => toggle(setVisible, false)}>Hide</ToolbarButton>
+            <ToolbarButton disabled={busy} active={visible === true} onClick={() => toggle(setVisible, true)}>Show</ToolbarButton>
             <select
-              disabled={!ids.length || busy}
-              value=""
-              onChange={(e) => {
-                const v = e.target.value;
-                if (v === "__new") {
-                  const fd = new FormData();
-                  fd.set("title", "New album");
-                  ids.forEach((id) => fd.append("photoIds", id));
-                  startBusy(() => createAlbum(fd)); // redirects to the new album's editor
-                } else if (v) {
-                  run(async () => {
-                    const res = await addPhotosToAlbum(v, ids);
-                    if (res.ok) setNotice(`Added ${res.added} photo${res.added === 1 ? "" : "s"} to ${albums.find((a) => a.id === v)?.title}`);
-                  });
-                }
-              }}
-              className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 disabled:opacity-40"
+              disabled={busy}
+              value={album ?? ""}
+              onChange={(e) => setAlbum(e.target.value || null)}
+              className={`rounded border px-2 py-1.5 disabled:opacity-40 ${album ? "border-sky-400 bg-sky-950 text-sky-200" : "border-neutral-700 bg-neutral-900"}`}
             >
               <option value="">Add to album…</option>
-              <option value="__new">+ New album</option>
+              <option value={NEW_ALBUM}>+ New album</option>
               {albums.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
             </select>
-            <ToolbarButton disabled={!ids.length || busy} onClick={() => { setTagging((t) => !t); setNaming(false); }}>Tag…</ToolbarButton>
-            {selectedTags.length > 0 && (
+            <ToolbarButton disabled={busy} active={tagging || newTags.length > 0} onClick={() => setTagging((t) => !t)}>
+              Tag…{newTags.length > 0 && ` (${newTags.length})`}
+            </ToolbarButton>
+            {selectedTags.some((t) => !dropTags.some((d) => d.id === t.id)) && (
               <select
-                disabled={!ids.length || busy}
+                disabled={busy}
                 value=""
                 onChange={(e) => {
-                  const tag = tags.find((t) => t.id === e.target.value);
-                  if (tag) run(() => removeTagFromPhotos(ids, tag.id), `Removed "${tag.name}"`);
+                  const tag = selectedTags.find((t) => t.id === e.target.value);
+                  if (tag) setDropTags((d) => [...d, tag]);
                 }}
                 className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 disabled:opacity-40"
               >
                 <option value="">Remove tag…</option>
-                {selectedTags.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                {selectedTags.filter((t) => !dropTags.some((d) => d.id === t.id)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             )}
-            <ToolbarButton disabled={!ids.length || busy} onClick={() => { setNaming((n) => !n); setTagging(false); }}>Species…</ToolbarButton>
-            {selectedSpecies.length > 0 && (
+            <ToolbarButton disabled={busy} active={naming || newSpecies.length > 0} onClick={() => setNaming((n) => !n)}>
+              Species…{newSpecies.length > 0 && ` (${newSpecies.length})`}
+            </ToolbarButton>
+            {selectedSpecies.some((x) => !dropSpecies.some((d) => d.id === x.id)) && (
               <select
-                disabled={!ids.length || busy}
+                disabled={busy}
                 value=""
                 onChange={(e) => {
                   const sp = selectedSpecies.find((x) => x.id === e.target.value);
-                  if (sp) run(() => removeSpeciesFromPhotos(ids, sp.id), `Removed ${sp.commonName}`);
+                  if (sp) setDropSpecies((d) => [...d, sp]);
                 }}
                 className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 disabled:opacity-40"
               >
                 <option value="">Remove species…</option>
-                {selectedSpecies.map((x) => <option key={x.id} value={x.id}>{x.commonName}</option>)}
+                {selectedSpecies.filter((x) => !dropSpecies.some((d) => d.id === x.id)).map((x) => <option key={x.id} value={x.id}>{x.commonName}</option>)}
               </select>
             )}
             {confirmDelete ? (
@@ -251,47 +296,37 @@ export function LibraryGrid({
             ) : (
               <ToolbarButton disabled={!ids.length || busy} onClick={() => setConfirmDelete(true)} danger>Delete…</ToolbarButton>
             )}
-            <button onClick={exitSelect} className="ml-auto px-2 text-neutral-400 hover:text-white">Done</button>
+            <button
+              disabled={!ids.length || !pending.length || busy}
+              onClick={apply}
+              title={pending.length ? undefined : "Pick changes in the toolbar first"}
+              className="ml-auto rounded bg-white px-3 py-1.5 font-medium text-black disabled:opacity-40"
+            >
+              Apply to {ids.length} photo{ids.length === 1 ? "" : "s"}
+            </button>
+            <button onClick={exitSelect} className="px-2 text-neutral-400 hover:text-white">Done</button>
           </>
         )}
         {selecting && tagging && (
-          <div className="flex w-full flex-wrap items-start gap-2 pt-1">
-            <div className="min-w-64 flex-1">
-              <TagInput value={newTags} onChange={setNewTags} suggestions={tags} placeholder="Tags to add, e.g. street, sunset" autoFocus />
-            </div>
-            <button
-              disabled={!ids.length || !newTags.length || busy}
-              onClick={() =>
-                run(async () => {
-                  await addTagsToPhotos(ids, newTags);
-                  setNewTags([]);
-                  setTagging(false);
-                }, `Tagged ${ids.length} photo${ids.length === 1 ? "" : "s"}`)
-              }
-              className="rounded bg-white px-3 py-1.5 font-medium text-black disabled:opacity-40"
-            >
-              Add to {ids.length} photo{ids.length === 1 ? "" : "s"}
-            </button>
+          <div className="w-full pt-1">
+            <TagInput value={newTags} onChange={setNewTags} suggestions={tags} placeholder="Tags to add, e.g. street, sunset" autoFocus />
           </div>
         )}
         {selecting && naming && (
-          <div className="flex w-full flex-wrap items-start gap-2 pt-1">
-            <div className="min-w-64 flex-1">
-              <SpeciesPicker value={newSpecies} onChange={setNewSpecies} autoFocus />
-            </div>
-            <button
-              disabled={!ids.length || !newSpecies.length || busy}
-              onClick={() =>
-                run(async () => {
-                  await addSpeciesToPhotos(ids, newSpecies.map((x) => x.ref));
-                  setNewSpecies([]);
-                  setNaming(false);
-                }, `Set species on ${ids.length} photo${ids.length === 1 ? "" : "s"}`)
-              }
-              className="rounded bg-white px-3 py-1.5 font-medium text-black disabled:opacity-40"
-            >
-              Add to {ids.length} photo{ids.length === 1 ? "" : "s"}
-            </button>
+          <div className="w-full pt-1">
+            <SpeciesPicker value={newSpecies} onChange={setNewSpecies} placeholder="Species to add, e.g. snowy egret, GBHE" autoFocus />
+          </div>
+        )}
+        {selecting && pending.length > 0 && (
+          <div className="flex w-full flex-wrap items-center gap-1.5 pt-1 text-xs">
+            <span className="text-neutral-500">On Apply:</span>
+            {pending.map((c) => (
+              <span key={c.key} className="flex items-center gap-1 rounded-full border border-sky-800 bg-sky-950/60 py-0.5 pl-2 pr-1 text-sky-200">
+                {c.label}
+                <button onClick={c.undo} disabled={busy} aria-label={`Don't apply: ${c.label}`} className="rounded-full px-1 text-sky-400 hover:text-white">×</button>
+              </span>
+            ))}
+            <button onClick={clearPending} disabled={busy} className="ml-1 text-neutral-500 underline hover:text-white">Clear</button>
           </div>
         )}
         {busy && <span className="text-neutral-500">Working…</span>}
@@ -381,11 +416,18 @@ function Chevron({ open }: { open: boolean }) {
   return <span aria-hidden className={`inline-block w-3 text-neutral-500 transition-transform ${open ? "rotate-90" : ""}`}>▸</span>;
 }
 
-function ToolbarButton({ children, onClick, disabled, danger }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; danger?: boolean }) {
+function ToolbarButton({
+  children, onClick, disabled, danger, active,
+}: { children: React.ReactNode; onClick: () => void; disabled?: boolean; danger?: boolean; active?: boolean }) {
   return (
     <button
       onClick={onClick} disabled={disabled}
-      className={`rounded border px-3 py-1.5 disabled:opacity-40 ${danger ? "border-red-900 text-red-300 hover:border-red-700" : "border-neutral-700 hover:border-neutral-500"}`}
+      aria-pressed={active}
+      className={`rounded border px-3 py-1.5 disabled:opacity-40 ${
+        danger ? "border-red-900 text-red-300 hover:border-red-700"
+          : active ? "border-sky-400 bg-sky-400/15 text-sky-200"
+            : "border-neutral-700 hover:border-neutral-500"
+      }`}
     >
       {children}
     </button>
