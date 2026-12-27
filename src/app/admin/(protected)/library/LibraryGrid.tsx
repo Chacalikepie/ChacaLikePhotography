@@ -18,6 +18,7 @@ import { groupByAddedDay, groupByYearMonth } from "@/lib/photos/group";
 import { loadLibraryGroupIds, loadLibraryPage } from "@/lib/photos/libraryActions";
 import type { LibraryFilter, LibraryItem } from "@/lib/photos/queries";
 import { RetryButton } from "./client";
+import { PhotoOverlay } from "./PhotoOverlay";
 
 export type { LibraryItem };
 
@@ -25,7 +26,8 @@ export type { LibraryItem };
 const NEW_ALBUM = "__new";
 
 /**
- * Date-grouped library grid. Click a photo to edit it, or switch to Select for bulk actions.
+ * Date-grouped library grid. Click a photo to edit it (in an overlay, with arrows to the next
+ * and previous ones), or switch to Select for bulk actions.
  * Shift-click selects every photo between the last one clicked and this one (and shift-clicking
  * outside Select mode starts selecting).
  *
@@ -146,6 +148,51 @@ export function LibraryGrid({
     setSelected(new Set([id]));
     anchor.current = id;
   };
+
+  // The photo open in the overlay. It's in the URL's hash (#photo=…), so the browser's Back
+  // closes it, and a reload opens it again; the grid underneath never goes anywhere.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const pushedOpen = useRef(false); // whether opening added a history entry (so closing is a Back)
+  useEffect(() => {
+    const sync = () => {
+      const id = new URLSearchParams(window.location.hash.slice(1)).get("photo");
+      setOpenId(id);
+      if (!id) pushedOpen.current = false;
+    };
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+  const photoUrl = (id: string | null) =>
+    window.location.pathname + window.location.search + (id ? `#photo=${encodeURIComponent(id)}` : "");
+  const openPhoto = (id: string) => {
+    window.history.pushState(null, "", photoUrl(id));
+    pushedOpen.current = true;
+    setOpenId(id);
+  };
+  const showPhoto = (id: string) => { window.history.replaceState(null, "", photoUrl(id)); setOpenId(id); };
+  const closePhoto = () => {
+    if (pushedOpen.current) window.history.back(); // popstate clears openId
+    else { window.history.replaceState(null, "", photoUrl(null)); setOpenId(null); }
+  };
+  // On closing, make sure the last photo looked at is on screen (the arrows may have gone far).
+  const lastOpen = useRef<string | null>(null);
+  useEffect(() => {
+    if (openId) { lastOpen.current = openId; return; }
+    const id = lastOpen.current;
+    lastOpen.current = null;
+    if (id) document.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [openId]);
+  // The arrows go through the photos you can see, in grid order (as shift-click ranges do).
+  const openIndex = openId ? order.indexOf(openId) : -1;
+  const visibleCount = Object.entries(groupCounts).reduce((n, [key, c]) => (isOpen(Number(key.slice(0, 4)), key) ? n + c : n), 0);
+  const moreToLoad = items.length < total;
+  const atLoadedEnd = openIndex >= 0 && openIndex === order.length - 1 && moreToLoad;
+  // Nearing the end of what's loaded: load the next page, as scrolling would.
+  useEffect(() => {
+    if (openIndex >= 0 && openIndex >= order.length - 5 && moreToLoad) loadMore();
+  }, [openIndex, order.length, moreToLoad, loadMore]);
+
   /** The group's ids if they're all known: fetched earlier, or all loaded. */
   const knownIds = (key: string, loaded: LibraryItem[]) =>
     groupIds[key] ?? (loaded.length >= (groupCounts[key] ?? 0) ? loaded.map((p) => p.id) : null);
@@ -370,6 +417,7 @@ export function LibraryGrid({
                       key={p.id} photo={p} selecting={selecting} selected={selected.has(p.id)}
                       onSelect={(shift) => clickPhoto(p.id, shift)}
                       onShiftOpen={() => startSelecting(p.id)}
+                      onOpen={() => openPhoto(p.id)}
                     />
                   ))}
                 </div>
@@ -387,6 +435,19 @@ export function LibraryGrid({
             <>Loading more… ({items.length} of {total})</>
           )}
         </div>
+      )}
+
+      {openId && (
+        <PhotoOverlay
+          id={openId}
+          prevId={openIndex > 0 ? order[openIndex - 1] : null}
+          nextId={openIndex >= 0 && openIndex < order.length - 1 ? order[openIndex + 1] : null}
+          waitingForNext={atLoadedEnd}
+          position={openIndex >= 0 ? { index: openIndex, count: Math.max(visibleCount, order.length) } : null}
+          onNavigate={showPhoto}
+          onClose={closePhoto}
+          onChanged={() => router.refresh()}
+        />
       )}
     </div>
   );
@@ -435,13 +496,15 @@ function ToolbarButton({
 }
 
 function Tile({
-  photo, selecting, selected, onSelect, onShiftOpen,
+  photo, selecting, selected, onSelect, onShiftOpen, onOpen,
 }: {
   photo: LibraryItem;
   selecting: boolean;
   selected: boolean;
   onSelect: (shift: boolean) => void;
   onShiftOpen: () => void;
+  /** A plain click: open it over the grid. */
+  onOpen: () => void;
 }) {
   const date = new Date(photo.takenAt).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const body = (
@@ -484,18 +547,20 @@ function Tile({
 
   const cls = `group relative block aspect-square overflow-hidden rounded-lg bg-neutral-900 ${selected ? "ring-2 ring-white" : ""}`;
   return (
-    <div className="relative" title={[photo.originalFilename, photo.tags.length ? `Tags: ${photo.tags.join(", ")}` : ""].filter(Boolean).join("\n")}>
+    <div className="relative" data-photo-id={photo.id} title={[photo.originalFilename, photo.tags.length ? `Tags: ${photo.tags.join(", ")}` : ""].filter(Boolean).join("\n")}>
       {selecting ? (
         <button onMouseDown={preventShiftTextSelect} onClick={(e) => onSelect(e.shiftKey)} className={`${cls} w-full`}>{body}</button>
       ) : (
         <Link
-          href={`/admin/photos/${photo.id}?from=library`}
+          // The real page, for ⌘/Ctrl-click and "Open in new tab".
+          href={`/admin/photos/${photo.id}`}
           className={cls}
           onMouseDown={preventShiftTextSelect}
           onClick={(e) => {
-            if (!e.shiftKey) return;
-            e.preventDefault(); // shift-click would open a new window; start selecting instead
-            onShiftOpen();
+            if (e.metaKey || e.ctrlKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            if (e.shiftKey) onShiftOpen(); // shift-click would open a new window; start selecting instead
+            else onOpen();
           }}
         >
           {body}

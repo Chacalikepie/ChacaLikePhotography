@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
+import { getAdminPhoto, type AdminPhotoData } from "./adminPhoto";
 import { getLibraryGroupIds, getLibraryPage, LIBRARY_PAGE_SIZE, type LibraryFilter, type LibraryItem } from "./queries";
 
 const yesNo = z.enum(["yes", "no"]).optional();
@@ -32,4 +33,10 @@ export async function loadLibraryPage(filter: LibraryFilter, offset: number, lim
 export async function loadLibraryGroupIds(filter: LibraryFilter, group: string): Promise<string[]> {
   await requireAdmin();
   return getLibraryGroupIds(filterSchema.parse(filter), z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/).parse(group));
+}
+
+/** One photo's editor data, for the library's photo overlay. */
+export async function loadAdminPhoto(id: string): Promise<AdminPhotoData | null> {
+  await requireAdmin();
+  return getAdminPhoto(z.string().min(1).max(100).parse(id));
 }

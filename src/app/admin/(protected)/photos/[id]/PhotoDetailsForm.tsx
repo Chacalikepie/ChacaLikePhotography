@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { deletePhotos, updatePhotoDetails } from "@/lib/photos/actions";
 import { setPhotoTags } from "@/lib/tags/actions";
 import { TagInput, type TagSuggestion } from "@/components/tags/TagInput";
@@ -13,24 +13,35 @@ type Values = {
   title: string; caption: string; alt: string; isFavorite: boolean; onHomepage: boolean; isPublic: boolean; takenAt: string; tags: string[]; species: SpeciesChoice[];
 };
 
+/** Set by the library's photo overlay, which closes itself rather than navigating. */
+export type FormHandlers = {
+  onSaved?: () => void;
+  onDeleted?: () => void;
+  /** Whether there are edits not yet saved (so moving to another photo can ask first). */
+  onDirtyChange?: (dirty: boolean) => void;
+};
+
 /**
  * Saving goes back to the library. Opened from the library, that's a browser "back", so its
  * filters, sort and scroll position are kept.
  */
 export function PhotoDetailsForm({
-  id, initial, tagSuggestions, fromLibrary,
+  id, initial, tagSuggestions, fromLibrary, onSaved, onDeleted, onDirtyChange,
 }: {
   id: string;
   initial: Values;
   tagSuggestions: TagSuggestion[];
   fromLibrary: boolean;
-}) {
+} & FormHandlers) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   const [saving, startSaving] = useTransition();
   const [saved, setSaved] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const set = (p: Partial<Values>) => { setV((x) => ({ ...x, ...p })); setSaved(false); };
+  const dirty = !saved && JSON.stringify(v) !== JSON.stringify(initial);
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   const input = "w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2";
 
   return (
@@ -46,7 +57,8 @@ export function PhotoDetailsForm({
             setPhotoSpecies(id, species.map((s) => s.ref)),
           ]);
           setSaved(true);
-          if (fromLibrary) router.back();
+          if (onSaved) onSaved();
+          else if (fromLibrary) router.back();
           else router.push("/admin/library");
         });
       }}
@@ -99,7 +111,7 @@ export function PhotoDetailsForm({
             <span>Delete this photo from the library, storage and every album?</span>
             <button
               type="button"
-              onClick={() => startSaving(async () => { await deletePhotos([id]); router.push("/admin/library"); })}
+              onClick={() => startSaving(async () => { await deletePhotos([id]); if (onDeleted) onDeleted(); else router.push("/admin/library"); })}
               className="rounded bg-red-600 px-3 py-1.5 font-medium"
             >
               Delete photo
