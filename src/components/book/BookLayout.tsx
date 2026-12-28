@@ -130,13 +130,16 @@ function SnappingBook({
     <div style={{ width: "var(--book-vw, 100vw)", marginLeft: "calc(50% - var(--book-vw, 100vw) / 2)" }}>
       {/* A snap stop at the very top of the document, so you can scroll back up to the site header. */}
       <div aria-hidden className="pointer-events-none absolute left-0 top-0 h-px w-px snap-start" />
+      {/* Pages are lvh (the height with the mobile address bar hidden), never dvh: dvh changes
+          whenever the bar shows or hides, every page above moves with it, and mandatory snap
+          jumps to a different page. svh would leave a gap at the bottom once the bar hides. */}
       {pages.map((page, i) => (
         <section
           key={page.id}
           ref={(el) => { refs.current[i] = el; }}
           data-index={i}
           aria-label={`Page ${i + 1} of ${pages.length}`}
-          className="h-dvh w-full snap-start overflow-hidden [scroll-snap-stop:always]"
+          className="h-lvh w-full snap-start overflow-hidden [scroll-snap-stop:always]"
         >
           <BookPage page={page} photos={photos} album={album} paper={paper} mode="web" onOpen={onOpen} />
         </section>
